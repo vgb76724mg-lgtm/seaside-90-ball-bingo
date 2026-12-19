@@ -87,11 +87,13 @@ function handle(m) {
     $("changeT").classList.toggle("locked", m.canChangeTickets === false);
     $("changeLbl").textContent = m.canChangeTickets === false ? "🎟 My tickets (change for the next game):" : "🎟 My tickets (change between games):";
     setBall(m.current); $("callerImg").src = avatarById(m.caller).img;
+    paintWaiting();
     updateClaim();
   } else if (m.t === "ball") { setBall(m.n, true); $("callTxt").textContent = m.call; if (navigator.vibrate) try { navigator.vibrate(60); } catch {} }
   else if (m.t === "eyesdown") { $("callTxt").textContent = m.line; }
   else if (m.t === "count_result") { if (!m.ok) { toast(m.msg, 2800); selCnt(); } else if (m.nextGame) toast("Fresh tickets for the next game ✔", 1800); }
   else if (m.t === "claim_result" && !m.ok) { A.buzz(); toast(m.msg, 3000); }
+  else if (m.t === "freshstart") { toast("📲 " + m.name + " joined — fresh game, new tickets for everyone!", 3200); }
   else if (m.t === "win") {
     A.fanfare(m.stage); if (m.stage >= 3) { aoa.playCashDrawer(); aoa.playCoinTrough(12); } else aoa.playCoinClink(3);
     if (m.stage >= 2) aoa.playCoinCascade(m.stage >= 3); else aoa.playCoinClink(3);
@@ -128,3 +130,14 @@ bindInviteButton($("inviteFriend"), "Seaside 90-Ball Bingo", () => (room ? locat
 // 🎡 Fairground on/off inside the ticket options menu (phones)
 { const slot = document.getElementById("aoaFairRow"); if (slot) addFairgroundControl(slot, false); }
 mountBingoVolumePill(document.getElementById("bingoVolSlot"), { showMusic: false });
+import "/js/freePill.js"; // OLL-345: FREE PLAY pill auto-hides after 30 min of play
+
+// OLL-345: a friend who arrived while 2+ others were mid-game sits at the table with a fresh ticket, pulling a cheeky 😠 until the next game.
+function paintWaiting() {
+  const mine = !!(state && pid && (state.players || []).some(q => q.pid === pid && q.waiting));
+  let el = $("waitNext");
+  if (!el) { el = document.createElement("div"); el.id = "waitNext"; el.className = "waitNext"; el.setAttribute("role", "status"); $("callTxt").after(el); }
+  el.textContent = "😠 You're in! Seated with a fresh ticket — you join in from the next game.";
+  el.hidden = !mine;
+  $("tickets").classList.toggle("waitingNext", mine);
+}

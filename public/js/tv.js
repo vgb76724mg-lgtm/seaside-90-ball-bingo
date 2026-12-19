@@ -81,7 +81,7 @@ function renderPlayers(players) {
   for (const p of players) {
     const a = avatarById(p.avatar), b = document.createElement("span");
     b.className = "badge" + (p.online ? "" : " off"); b.innerHTML = '<img alt="" src="' + a.img + '"><span></span>';
-    b.lastChild.textContent = p.name + " ×" + (p.count || 1); b.title = (p.count || 1) + " ticket" + (p.count === 1 ? "" : "s"); el.appendChild(b);
+    b.lastChild.textContent = p.name + " ×" + (p.count || 1) + (p.waiting ? " 😠 next game" : ""); if (p.waiting) b.classList.add("waitingNext"); b.title = (p.count || 1) + " ticket" + (p.count === 1 ? "" : "s"); el.appendChild(b);
   }
 }
 function renderOneToGo(m) {
@@ -122,6 +122,7 @@ function handle(m) {
   }
   else if (m.t === "checking") { talk(m.name + " says BINGO! " + m.line, "checking"); }
   else if (m.t === "bogus") { A.buzz(); talk("Sorry " + m.name + ". " + m.line, "bogus"); }
+  else if (m.t === "freshstart") { toast("📲 " + m.name + " joined — fresh game, everyone gets new tickets!", 3200); }
   else if (m.t === "win") {
     A.fanfare(m.stage); if (m.stage >= 3) { aoa.playCashDrawer(); aoa.playCoinTrough(12); } else aoa.playCoinClink(3);
     if (m.stage >= 2) aoa.playCoinCascade(m.stage >= 3); else aoa.playCoinClink(3);

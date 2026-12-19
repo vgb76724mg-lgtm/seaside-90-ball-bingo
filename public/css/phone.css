@@ -42,3 +42,29 @@ body.play:has(.dockCall:not([hidden])){padding-bottom:calc(200px + env(safe-area
 /* OLL-339: 1-tap escape from the TV room-code join screen to solo Bingo */
 #joinScreen .soloEscape{display:block;width:100%;box-sizing:border-box;text-align:center;text-decoration:none;font-size:22px;min-height:52px;padding:.6em .8em;margin:10px 0 4px;background:#3ee0c8;color:#012;border:3px solid #fff}
 #joinScreen .soloNote{font-size:14px;font-weight:700;opacity:.9;margin:2px 0 8px;text-align:center}
+
+/* OLL-345: smaller, sleeker FREE PLAY pill on the phone play/ticket screens (TV unchanged). */
+body.phone .free{font-size:.6em;padding:.1em .55em;border-width:1px;letter-spacing:.2px;opacity:.85;transition:opacity .6s}
+body.phone .free.freeGone{opacity:0;pointer-events:none}
+/* OLL-345: smaller phones (375x667 class) — tighter outer padding/gaps so ticket, caller and controls spread closer to the screen edges. */
+@media (max-width:400px), (max-height:700px){
+  body.phone{padding:6px 4px 120px}
+  body.phone .screen{gap:8px}
+  body.phone .dock{padding-left:4px;padding-right:4px;gap:6px}
+  body.phone .ticket-wrap{padding:4px}
+  body.phone #tickets.compact .ticket-wrap{padding:2px 3px 3px}
+  body.play .playGrid{gap:10px}
+  body.play .pleft,body.play .pright{gap:8px}
+  @media (max-width:820px){ #joinScreen .joinBtn{left:4px;right:4px} }
+}
+/* OLL-345: top bar on the ticket screen overflowed off the right edge on 375px phones (caller + ball clipped) — let it wrap and shrink the caller/ball. */
+.bar{flex-wrap:wrap}
+@media (max-width:400px), (max-height:700px){
+  .bar{gap:6px}
+  .bar .badge{font-size:18px}
+  .callerMini img{height:48px}
+  .callerMini .cur{width:58px;height:58px;font-size:30px;border-width:4px}
+}
+/* OLL-345: invited friend seated mid-game, waiting (😠) for the next game */
+.waitNext{background:#ff4f9a;color:#fff;border:3px solid #fff;border-radius:14px;padding:8px 10px;font-weight:900;font-size:18px;text-align:center}
+#tickets.waitingNext{opacity:.8}

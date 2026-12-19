@@ -45,7 +45,7 @@ export function createBingoServer() {
   }
   function freshGame(room) {
     room.gameId = (room.gameId || 0) + 1; room.draw = makeDraw(); room.called = []; room.stage = 1; room.status = "waiting"; room.winners = []; room.pausedUntil = 0;
-    for (const p of room.players.values()) p.tickets = generateTickets(p.count);
+    for (const p of room.players.values()) { p.tickets = generateTickets(p.count); p.waitingNext = false; }
   }
   function makeRoom() {
     const room = { code: newCode(), hosts: new Set(), players: new Map(), speed: "slow", timer: null, caller: "old_bo", maxTickets: 6 };
@@ -64,7 +64,7 @@ export function createBingoServer() {
       stage: room.stage, stageName: STAGES[room.stage] || "Game over", status: room.status,
       speed: room.speed, winners: room.winners, caller: room.caller, gameId: room.gameId,
       maxTickets: room.maxTickets, canChangeTickets: betweenGames(room),
-      players: [...room.players.values()].map(p => ({ name: p.name, avatar: p.avatar, count: p.count, online: p.sockets.size > 0, togo: playerToGo(room, p) })),
+      players: [...room.players.values()].map(p => ({ pid: p.pid, name: p.name, avatar: p.avatar, count: p.count, online: p.sockets.size > 0, waiting: !!p.waitingNext, togo: p.waitingNext ? null : playerToGo(room, p) })),
     };
   }
   const send = (ws, msg) => { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); };
@@ -109,13 +109,33 @@ export function createBingoServer() {
         const count = Math.min(isValidCount(m.count) ? m.count : 1, room.maxTickets);
         const avatar = AVATAR_IDS.includes(m.avatar) ? m.avatar : AVATAR_IDS[room.players.size % AVATAR_IDS.length];
         let p = m.pid && room.players.get(m.pid);
+        const isNew = !p;
+        const midGame = room.called.length > 0 && room.status === "playing";
+        const humansBefore = room.players.size;
+        // OLL-345: never store "You" as a server-side name; unnamed players get "Player N".
+        const cleanName = n => { const t = String(n || "").trim().slice(0, 16); return !t || /^you$/i.test(t) ? "" : t; };
         if (!p) {
           const pid = Math.random().toString(36).slice(2, 10);
-          p = { pid, name: String(m.name || "Player").slice(0, 16) || "Player", avatar, count, tickets: generateTickets(count), sockets: new Set(), lastClaim: 0 };
+          p = { pid, name: cleanName(m.name) || ("Player " + (room.players.size + 1)), avatar, count, tickets: generateTickets(count), sockets: new Set(), lastClaim: 0 };
           room.players.set(pid, p);
-        } else { if (m.name) p.name = String(m.name).slice(0, 16); if (AVATAR_IDS.includes(m.avatar)) p.avatar = m.avatar; }
+        } else { if (cleanName(m.name)) p.name = cleanName(m.name); if (AVATAR_IDS.includes(m.avatar)) p.avatar = m.avatar; }
         p.sockets.add(ws); ws.room = room; ws.role = "player"; ws.player = p;
-        sendTickets(room, p); send(ws, publicState(room)); broadcast(room, publicState(room));
+        // OLL-345: an invited friend arriving mid-game.
+        let restarted = false;
+        if (isNew && midGame) {
+          if (humansBefore <= 1) {
+            // Just one player was mid-game: restart into a fresh game straight away, everyone (incl. the newcomer) gets fresh tickets.
+            clearTimeout(room.timer); freshGame(room); restarted = true;
+            room.status = "playing"; room.pausedUntil = Date.now() + 3500; schedule(room); // fresh game starts straight away
+            for (const q of room.players.values()) q.waitingNext = false;
+          } else {
+            // 2+ players already mid-game: seat the newcomer now with a fresh ticket, waiting (😠) for the next game.
+            p.waitingNext = true; p.joinedGameId = room.gameId;
+          }
+        }
+        if (restarted) { for (const q of room.players.values()) sendTickets(room, q); broadcast(room, { t: "freshstart", name: p.name }); }
+        else sendTickets(room, p);
+        send(ws, publicState(room)); broadcast(room, publicState(room));
         return;
       }
       const room = ws.room; if (!room) return;
@@ -132,6 +152,7 @@ export function createBingoServer() {
           p.avatar = m.avatar; sendTickets(room, p); broadcast(room, publicState(room));
         } else if (m.t === "claim") {
           if (room.status !== "playing") return;
+          if (p.waitingNext) { send(ws, { t: "claim_result", ok: false, msg: "😠 You're in for the next game — hang tight!" }); return; }
           const spam = Date.now() - p.lastClaim < 1500; // rapid re-claims: still judged, but don't spam the TV
           p.lastClaim = Date.now();
           // A claim made for an earlier prize (e.g. a second player shouting just after someone won 1 Line)

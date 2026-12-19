@@ -110,3 +110,4 @@ bindInviteButton(document.getElementById("inviteFriend"), "Seaside 90-Ball Bingo
 
 addFairgroundControl(document.querySelector(".aoaFairSlot"));
 mountBingoVolumePill($("bingoVolSlot"), { showMusic: true });
+import "/js/freePill.js"; // OLL-345: FREE PLAY pill auto-hides after 30 min of play
