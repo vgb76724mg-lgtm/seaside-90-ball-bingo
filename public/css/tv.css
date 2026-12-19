@@ -59,3 +59,25 @@ body.tv{height:100vh;overflow:hidden;display:flex;flex-direction:column;font-siz
 .intervalQrCard .tvQrLabel{font-size:4.2vmin}
 .intervalKicker{font-weight:900;letter-spacing:.18em;font-size:2.4vmin;color:#b8327a}
 .intervalHint{font-size:2.2vmin;color:#444;font-weight:700;margin-top:.4vmin}
+
+/* OLL-334: portrait / narrow TV — stack the hall so the join QR is fully on screen (it used to sit off the right edge) */
+.tvQrBtn{font-weight:900;white-space:nowrap}
+.tvQrBtn.on{outline:3px solid var(--sun);outline-offset:1px}
+@media (max-width: 820px), (orientation: portrait) {
+  body.tv{height:auto;min-height:100dvh;overflow-x:hidden;overflow-y:auto}
+  .top{flex-wrap:wrap;justify-content:center}
+  .hall{display:flex;flex-direction:column;align-items:center;gap:2vmin;padding:0 3vw;min-height:0}
+  .hall > *{width:100%;max-width:100%;min-width:0}
+  .join{order:-1}
+  .join .qrCard{width:min(92vw,360px);max-width:min(92vw,360px);box-sizing:border-box}
+  .join .qrCard img{width:min(240px,60vw);height:auto;max-height:none;margin:0 auto}
+  .booth{align-items:center}
+  .caller{width:min(92vw,420px)}
+  .boardBox .board{max-width:100%}
+  .intervalQrCard{max-width:min(92vw,380px);box-sizing:border-box}
+  .intervalQrCard img{width:min(300px,70vw);height:auto}
+  .openerQr img{width:min(220px,56vw);height:auto}
+}
+
+/* OLL-334: side join QR tucked away on narrow TV while balls are drawing (header 📱 QR pops the centred card) */
+.join.qrTucked{display:none !important}

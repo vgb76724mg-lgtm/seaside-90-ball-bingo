@@ -1,7 +1,7 @@
-import { aoa, addFairgroundControl } from "/js/aoaBingo.js";
+import { aoa, addFairgroundControl, mountBingoVolumePill } from "/js/aoaBingo.js";
 import { TicketView } from "/js/ticket-view.js";
 import { ballColour } from "/js/drum.js";
-import * as A from "/js/audio.js";
+import * as A from "/js/audio.js?v=balls1";
 import { winOverlay, toast, hintOnce, winnerBanner } from "/js/fx.js";
 import { AVATARS, avatarById } from "/shared/avatars.js";
 import { STAGES } from "/shared/bingo.js";
@@ -93,7 +93,7 @@ function handle(m) {
   else if (m.t === "count_result") { if (!m.ok) { toast(m.msg, 2800); selCnt(); } else if (m.nextGame) toast("Fresh tickets for the next game ✔", 1800); }
   else if (m.t === "claim_result" && !m.ok) { A.buzz(); toast(m.msg, 3000); }
   else if (m.t === "win") {
-    A.fanfare(m.stage);
+    A.fanfare(m.stage); if (m.stage >= 3) { aoa.playCashDrawer(); aoa.playCoinTrough(12); } else aoa.playCoinClink(3);
     if (m.stage >= 2) aoa.playCoinCascade(m.stage >= 3); else aoa.playCoinClink(3);
     const mine = m.pid === pid;
     winnerBanner(m.stage, mine ? "Well done " + m.name + "!" : m.name);
@@ -127,3 +127,4 @@ bindInviteButton($("inviteFriend"), "Seaside 90-Ball Bingo", () => (room ? locat
 
 // 🎡 Fairground on/off inside the ticket options menu (phones)
 { const slot = document.getElementById("aoaFairRow"); if (slot) addFairgroundControl(slot, false); }
+mountBingoVolumePill(document.getElementById("bingoVolSlot"), { showMusic: false });

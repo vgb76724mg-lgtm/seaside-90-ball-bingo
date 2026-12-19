@@ -10,7 +10,7 @@ import { makeDraw, generateTickets, verifyClaim, ticketToGo, isValidCount, CALLS
 import { AVATARS } from "../shared/avatars.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-export const SPEEDS = { slow: 7000, medium: 5000, brisk: 3500, manual: 0 };
+export const SPEEDS = { slow: 8500, medium: 6300, brisk: 4500, manual: 0 }; // slightly slower ball release (Gavin 19 Dec 2026)
 const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 const AVATAR_IDS = AVATARS.map(a => a.id);
 

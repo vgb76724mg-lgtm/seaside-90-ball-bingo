@@ -2,7 +2,7 @@
 <title>Seaside 90-Ball Bingo — Solo</title><link rel="stylesheet" href="/css/bingo.css"><link rel="stylesheet" href="/css/phone.css"><link rel="stylesheet" href="/css/play.css"></head>
 <body class="phone play">
 <header class="ptop"><div class="brand mid">Seaside Bingo · Solo</div><button type="button" class="invite-friend-btn compact" id="inviteFriend" data-testid="btn-invite-friend">📲 Invite Friend</button>
-<span class="free">FREE PLAY · fun points only</span></header>
+<span id="bingoVolSlot" style="display:inline-flex;align-items:center"></span><span class="free">FREE PLAY · fun points only</span></header>
 <div class="playGrid">
   <section class="pleft">
     <div class="pcaller"><img id="callerImg" alt="caller" title="Tap to change caller"><div class="callTxt" id="callTxt">Pick your character, then press Eyes Down!</div></div>
@@ -12,7 +12,7 @@
     <div class="pctl">
       <button class="btn sun" id="start">▶ Eyes Down!</button><button class="btn" id="next">Next Ball</button><button class="btn pink" id="newgame">New Game</button>
     </div>
-    <div class="pctl"><span>Auto-call:</span><button class="btn spd" data-speed="7000">Slow 7s</button><button class="btn spd" data-speed="5000">Medium 5s</button><button class="btn spd" data-speed="3500">Brisk 3.5s</button><button class="btn spd" data-speed="0">Manual</button></div>
+    <div class="pctl"><span>Auto-call:</span><button class="btn spd" data-speed="8500">Slow 8.5s</button><button class="btn spd" data-speed="6300">Medium 6.3s</button><button class="btn spd" data-speed="4500">Brisk 4.5s</button><button class="btn spd" data-speed="0">Manual</button></div>
     <details class="psettings"><summary>⚙ Sound settings</summary>
       <div class="aoaFairSlot" style="margin:6px 0 8px"></div>
       <label>🎵 Music <input type="range" min="0" max="100" data-vol="music"></label>
@@ -29,6 +29,6 @@
   </section>
 </div>
 <div class="dock"><button type="button" class="btn sun dockCall" id="dockCall" data-act="start">▶ Eyes Down!</button><button class="btn auto" id="auto">Auto-Dab: OFF</button><button class="btn undo" id="undo" aria-label="Undo last dab">↶ Undo Dab</button><button class="btn pink claim" id="claim">BINGO! CLAIM</button></div>
-<script type="module" src="/js/play.js?v=caller2"></script>
+<script type="module" src="/js/play.js?v=balls1"></script>
 <div class="winner-banner" id="winnerBanner" hidden></div>
 </body></html>

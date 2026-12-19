@@ -1,7 +1,7 @@
-import { aoa, addFairgroundControl } from "/js/aoaBingo.js";
+import { aoa, addFairgroundControl, mountBingoVolumePill } from "/js/aoaBingo.js";
 import { Drum, ballColour } from "/js/drum.js";
 import { buildBoard, paintBoard } from "/js/board.js";
-import * as A from "/js/audio.js";
+import * as A from "/js/audio.js?v=balls1";
 import * as CC from "/js/caller-clips.js";
 import { winOverlay, toast, hintOnce, winnerBanner } from "/js/fx.js";
 import { AVATARS, avatarById } from "/shared/avatars.js";
@@ -113,7 +113,7 @@ function handle(m) {
   }
   else if (m.t === "eyesdown") { A.gong(); if (CC.playOpener()) { $("bubble").textContent = m.line + " " + BANTER.line1; const c = $("caller"); c.classList.remove("talk"); void c.offsetWidth; c.classList.add("talk"); } else talk(m.line + " " + BANTER.line1, "eyesDown"); drum.kick(); }
   else if (m.t === "ball") {
-    drum.kick(); A.tick();
+    drum.kick(); A.tick(); A.ballTumble(0.7); // hollow bingo balls rattle in the cage, chute-pop lands with the ball
     setTimeout(() => {
       drum.setCalled(state ? [...state.called] : [m.n]); showBall(m.n); A.chime();
       setTimeout(() => talkBall(m.n, m.call), 450);
@@ -123,7 +123,7 @@ function handle(m) {
   else if (m.t === "checking") { talk(m.name + " says BINGO! " + m.line, "checking"); }
   else if (m.t === "bogus") { A.buzz(); talk("Sorry " + m.name + ". " + m.line, "bogus"); }
   else if (m.t === "win") {
-    A.fanfare(m.stage);
+    A.fanfare(m.stage); if (m.stage >= 3) { aoa.playCashDrawer(); aoa.playCoinTrough(12); } else aoa.playCoinClink(3);
     if (m.stage >= 2) aoa.playCoinCascade(m.stage >= 3); else aoa.playCoinClink(3);
     { const winText = m.line + " " + m.name + " wins " + m.stageName + "!" + (m.stage === 1 ? " " + BANTER.line2 : m.stage === 2 ? " " + BANTER.full : "");
       // Caller shout (Line!/Two lines!/House!/Bingo!/Here!) first, then the spoken winner announcement.
@@ -155,3 +155,37 @@ resolveBase().then(() => { paintQR(); connect(); });
 bindInviteButton($("inviteFriend"), "Seaside 90-Ball Bingo", () => (code ? location.origin + "/ticket?room=" + code : ""));
 
 addFairgroundControl(document.querySelector(".aoaFairSlot"));
+mountBingoVolumePill($("bingoVolSlot"), { showMusic: true });
+
+// OLL-334: 1-tap 📱 QR — pops the same clean centred join card open/closed at any time (e.g. a late mate walks in).
+(() => {
+  const btn = $("tvQrBtn"), box = $("intervalQr");
+  if (!btn || !box) return;
+  let forced = false;
+  const sync = () => { btn.classList.toggle("on", forced || !box.hidden || !!$("opener")); btn.setAttribute("aria-pressed", String(forced || !box.hidden)); };
+  btn.onclick = () => {
+    if ($("opener")) return; // start menu already shows its own single QR
+    window.scrollTo(0, 0); // OLL-334: portrait hall may be scrolled; keep the header + QR in view
+    forced = box.hidden ? true : false;
+    box.hidden = !forced;
+    if (forced) { const k = $("intervalKicker"); if (k) k.textContent = "SCAN WITH PHONE TO PLAY"; }
+    sync();
+  };
+  new MutationObserver(sync).observe(box, { attributes: true, attributeFilter: ["hidden"] });
+  sync();
+})();
+
+// OLL-334: once the caller is drawing (Eyes Down), the tall portrait hall scrolls down and cuts the top off the
+// side join QR. Tuck the side QR away while playing (late joiners use the header 📱 QR button) and keep the top in view.
+(() => {
+  const join = document.querySelector(".join"); if (!join) return;
+  const narrow = () => matchMedia("(max-width: 820px), (orientation: portrait)").matches;
+  let wasPlaying = false;
+  setInterval(() => {
+    const playing = !!state && (state.status === "playing" || state.status === "running" || state.status === "drawing");
+    const popOpen = $("intervalQr") && !$("intervalQr").hidden;
+    join.classList.toggle("qrTucked", (playing && narrow()) || popOpen); // never two QRs at once
+    if (playing && !wasPlaying && narrow()) window.scrollTo(0, 0);
+    wasPlaying = playing;
+  }, 400);
+})();

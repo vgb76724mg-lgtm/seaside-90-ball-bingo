@@ -1,8 +1,8 @@
-import { aoa, addFairgroundControl } from "/js/aoaBingo.js";
+import { aoa, addFairgroundControl, mountBingoVolumePill } from "/js/aoaBingo.js";
 import { Drum, ballColour } from "/js/drum.js";
 import { buildBoard, paintBoard } from "/js/board.js";
 import { TicketView } from "/js/ticket-view.js";
-import * as A from "/js/audio.js";
+import * as A from "/js/audio.js?v=balls1";
 import * as CC from "/js/caller-clips.js";
 import { winOverlay, toast, hintOnce, winnerBanner } from "/js/fx.js";
 import { AVATARS, avatarById } from "/shared/avatars.js";
@@ -13,7 +13,11 @@ import { setupOptionsMenu, paintCounts } from "/js/options.js";
 const $ = id => document.getElementById(id);
 const drum = new Drum($("drum")); buildBoard($("board"));
 const saved = JSON.parse(localStorage.getItem("bingo90.solo") || "{}");
-let me = { avatar: saved.avatar || "gav", count: saved.count || 1, auto: saved.auto ?? true, speed: saved.speed ?? 7000 };
+let me = { avatar: saved.avatar || "gav", count: saved.count || 1, auto: saved.auto ?? true, speed: saved.speed ?? 8500 };
+// Old saved solo speeds (7s / 5s / 3.5s) map onto the slightly slower ball-release paces.
+const OLD_SPEEDS = { 7000: 8500, 5000: 6300, 3500: 4500 };
+if (OLD_SPEEDS[me.speed]) me.speed = OLD_SPEEDS[me.speed];
+if (![8500, 6300, 4500, 0].includes(me.speed)) me.speed = 8500;
 let caller = "old_bo", draw, called, stage, status, timer = null;
 const tv = new TicketView($("tickets"), { onDab: () => { A.dab(); aoa.playCoinClink(2); } });
 tv.onUndab = () => A.erase();
@@ -62,7 +66,7 @@ function nextBall() {
   if (status === "waiting") status = "playing";
   if (status !== "playing" || called.length >= 90) return;
   const n = draw[called.length]; called.push(n);
-  drum.kick(); A.tick();
+  drum.kick(); A.tick(); A.ballTumble(0.6); // hollow bingo balls rattle in the cage, chute-pop lands with the ball
   setTimeout(() => { drum.setCalled(called); setBall(n); A.chime(); tv.setCalled(called); paint(); setTimeout(() => sayBall(n), 400); }, 600);
   if (called.length % 10 === 0) caller = AVATARS[(AVATARS.findIndex(a => a.id === caller) + 1) % AVATARS.length].id;
   schedule();
@@ -79,7 +83,7 @@ $("claim").onclick = () => {
   A.unlock(); if (status !== "playing") return;
   const res = verifyClaim(tv.tickets, called, stage);
   if (!res.ok) { A.buzz(); toast(BANTER.bogus, 3000); return; }
-  A.fanfare(stage); if (stage >= 2) aoa.playCoinCascade(stage >= 3); else aoa.playCoinClink(3); const won = stage;
+  A.fanfare(stage); if (stage >= 3) { aoa.playCashDrawer(); aoa.playCoinTrough(12); } else if (stage >= 2) aoa.playCoinCascade(false); else aoa.playCoinClink(3); const won = stage;
   winnerBanner(won, avatarById(me.avatar).name);
   tv.flashWin(res.ticketIndex ?? 0, won);
   winOverlay({ title: won === 3 ? "FULL HOUSE!" : "BINGO! " + STAGES[won], sub: avatarById(me.avatar).name + " wins " + STAGES[won] + "! 🎉 (fun points only)", avatarImg: avatarById(me.avatar).img });
@@ -105,3 +109,4 @@ window.__bingoSolo = { tv, get called() { return called; }, get stage() { return
 bindInviteButton(document.getElementById("inviteFriend"), "Seaside 90-Ball Bingo", () => location.origin + "/");
 
 addFairgroundControl(document.querySelector(".aoaFairSlot"));
+mountBingoVolumePill($("bingoVolSlot"), { showMusic: true });
