@@ -29,8 +29,8 @@ function selNames() { document.querySelectorAll(".nm").forEach(b => b.classList.
 document.querySelectorAll(".nm").forEach(b => b.onclick = () => { me.name = b.dataset.n; $("nameIn").value = me.name; selNames(); });
 $("nameIn").oninput = () => { me.name = $("nameIn").value.trim(); selNames(); };
 const ap = $("avatarPick");
-for (const a of AVATARS) { const b = document.createElement("button"); b.className = "avatar-pick"; b.dataset.id = a.id; b.innerHTML = '<img alt="" src="' + a.img + '"><span>' + a.name + "</span>"; b.onclick = () => { me.avatar = a.id; selAv(); }; ap.appendChild(b); }
-function selAv() { ap.querySelectorAll(".avatar-pick").forEach(b => b.classList.toggle("sel", b.dataset.id === me.avatar)); }
+if (ap) { for (const a of AVATARS) { const b = document.createElement("button"); b.className = "avatar-pick"; b.dataset.id = a.id; b.innerHTML = '<img alt="" src="' + a.img + '"><span>' + a.name + "</span>"; b.onclick = () => { me.avatar = a.id; selAv(); }; ap.appendChild(b); } }
+function selAv() { if (!ap) return; ap.querySelectorAll(".avatar-pick").forEach(b => b.classList.toggle("sel", b.dataset.id === me.avatar)); }
 function selCnt() { paintCounts(me.count, maxTickets); }
 document.querySelectorAll(".cnt").forEach(b => b.onclick = () => { me.count = +b.dataset.c; selCnt(); });
 document.querySelectorAll(".cnt2").forEach(b => b.onclick = () => {
