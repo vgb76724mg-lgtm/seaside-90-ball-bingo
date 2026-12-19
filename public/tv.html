@@ -35,6 +35,7 @@
   <button class="btn spd" data-speed="slow">Slow 7s</button><button class="btn spd" data-speed="medium">Medium 5s</button><button class="btn spd" data-speed="brisk">Brisk 3.5s</button><button class="btn spd" data-speed="manual">Manual</button>
   <button class="btn pink" id="newgame">New Game</button>
   <button class="btn teal" id="settingsBtn">⚙ Host Settings</button>
+  <button type="button" class="invite-friend-btn" id="inviteFriend" data-testid="btn-invite-friend">📲 Invite Friend</button>
 </footer>
 <aside class="drawer" id="drawer">
   <h2>Host Settings</h2>
@@ -42,6 +43,7 @@
   <label>🗣 Caller voice <input type="range" min="0" max="100" data-vol="voice"></label>
   <label>🔔 Sound effects <input type="range" min="0" max="100" data-vol="sfx"></label>
   <button class="btn" id="musicToggle">Music: on</button>
+      <div class="aoaFairSlot" style="margin-top:8px"></div>
   <h3>Max tickets per player</h3>
   <div class="maxPick" id="maxPick"><button class="btn mx" data-m="1">1</button><button class="btn mx" data-m="2">2</button><button class="btn mx" data-m="3">3</button><button class="btn mx" data-m="4">4</button><button class="btn mx" data-m="5">5</button><button class="btn mx" data-m="6">6</button></div>
   <p class="small" id="maxNote">Players choose 1–6 tickets each. Changes apply between games.</p>
@@ -52,6 +54,8 @@
   <textarea id="slots" rows="5" spellcheck="false"></textarea>
   <div><button class="btn sun" id="saveSlots">Save voice slots</button> <button class="btn" id="closeDrawer">Close</button></div>
 </aside>
-<div class="opener" id="opener"><div><div class="brand huge">Seaside 90-Ball Bingo</div><p>Free play — fun points only. No money, ever.</p><button class="btn sun hugebtn" id="openHall">🎡 Open the Bingo Hall</button></div></div>
-<script type="module" src="/js/tv.js"></script>
+<div class="opener" id="opener"><div class="openerInner"><div class="openerCopy"><div class="brand huge">Seaside 90-Ball Bingo</div><p>Free play — fun points only. No money, ever.</p><button class="btn sun hugebtn" id="openHall">🎡 Open the Bingo Hall</button></div>
+<div class="tvQrCard openerQr" id="openerQrCard"><img id="openerQr" alt="Scan with phone to play"><div class="tvQrLabel">📱 Scan with phone to play</div><div class="tvQrRoom">Room <b id="openerCode">····</b></div></div></div></div>
+<div class="intervalQr" id="intervalQr" hidden aria-live="polite"><div class="tvQrCard intervalQrCard"><div class="intervalKicker" id="intervalKicker">NEXT GAME</div><img id="intervalQrImg" alt="Scan to join next game"><div class="tvQrLabel" id="intervalLabel">📱 Scan to join next game</div><div class="tvQrRoom">Room <b id="intervalCode">····</b></div><div class="intervalHint">Point your phone camera here · no app, no login</div></div></div>
+<script type="module" src="/js/tv.js?v=caller2"></script>
 </body></html>

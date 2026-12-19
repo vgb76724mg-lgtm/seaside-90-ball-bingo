@@ -21,6 +21,7 @@ export function setupOptionsMenu(btn, key, onChange) {
   menu.setAttribute("role", "dialog"); menu.setAttribute("aria-label", "Ticket options");
   menu.innerHTML = '<div class="optsCard"><h2>⚙️ Ticket options</h2>' + LABELS.map(([k, label, hint]) =>
     '<button type="button" class="optRow" data-opt="' + k + '" role="switch"><span><b>' + label + '</b><small>' + hint + '</small></span><span class="sw"></span></button>').join("") +
+    '<div class="aoaFairRow" id="aoaFairRow" style="display:flex;justify-content:center;margin:8px 0"></div>' +
     '<button type="button" class="btn sun optsClose">Done ✔</button></div>';
   document.body.appendChild(menu);
   const paint = () => menu.querySelectorAll(".optRow").forEach(r => { const on = !!opts[r.dataset.opt]; r.classList.toggle("on", on); r.setAttribute("aria-checked", on); r.querySelector(".sw").textContent = on ? "ON" : "OFF"; });

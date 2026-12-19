@@ -135,3 +135,44 @@ body.phone.many .callTxt{font-size:18px;padding:5px 10px}
 body.phone.many .stages{font-size:14px;flex-wrap:nowrap;gap:.35em}
 body.phone.many .stage{padding:.15em .6em;border-width:2px}
 body.phone.many .optsBtn{min-width:46px;min-height:46px;font-size:22px}
+
+/* One-tap Invite Friend (native share sheet, clipboard fallback) */
+.invite-friend-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:40px;padding:6px 14px;border-radius:999px;border:2px solid #ffd54f;background:linear-gradient(180deg,#e0457b,#b0265a);color:#fff;font-weight:800;font-size:15px;line-height:1;white-space:nowrap;cursor:pointer;box-shadow:0 2px 0 #0008}
+.invite-friend-btn.compact{min-height:34px;padding:5px 10px;font-size:13px}
+.invite-friend-fb{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:999;background:#0b1f3a;color:#fff;border:2px solid #ffd54f;border-radius:12px;padding:8px 14px;font-weight:800;font-size:17px;box-shadow:0 4px 14px #000a;pointer-events:none;max-width:92vw;text-align:center;word-break:break-all}
+
+/* ---------- LAST CALLS strip (previous called numbers, pinned above the bingo cards) ---------- */
+.prevCalls{position:sticky;top:0;z-index:32;background:#0a1c35f5;border:2px solid #ffd23f88;border-radius:14px;padding:5px 7px 6px;margin:0 0 8px;box-shadow:0 4px 12px #0008;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.pcHead{display:flex;align-items:center;gap:6px;font-weight:900;line-height:1.1;margin:0 2px 4px}
+.pcLbl{color:var(--sun);font-size:13px;letter-spacing:.06em;white-space:nowrap}
+.pcCards{margin-left:auto;background:#ffffff1f;color:#dfefff;border-radius:999px;padding:1px 8px;font-size:12px;white-space:nowrap}
+.pcCount{margin-left:auto;background:#ff4f9a;color:#fff;border-radius:999px;padding:1px 8px;font-size:13px;white-space:nowrap}
+.pcCards:not([hidden]) + .pcCount{margin-left:0}
+.pcCards[hidden]{display:none}
+.pcNums{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;min-height:34px}
+.pcBall{aspect-ratio:1;max-height:44px;width:100%;max-width:44px;justify-self:center;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 0,#fff 50%,var(--c,#ffd23f) 52%,#444 100%);border:3px solid var(--c,#ffd23f);color:#000;font-weight:900;font-size:clamp(15px,4.6vw,20px);display:flex;align-items:center;justify-content:center;opacity:.82}
+.pcBall.newest{opacity:1;outline:3px solid #00e5ff;outline-offset:1px;box-shadow:0 0 12px #00e5ff;animation:pcPop .45s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pcPop{from{transform:scale(.5)}to{transform:scale(1)}}
+.pcEmpty{grid-column:1/-1;align-self:center;text-align:center;color:#ffffff99;font-weight:700;font-size:15px;font-style:italic}
+/* phone /ticket: keep the top bar (current ball) pinned, with the LAST CALLS strip just beneath it */
+#gameScreen .bar{position:sticky;top:0;z-index:33;background:#0b1f3af5;padding:4px 0;margin:-4px 0}
+/* smooth vertical scrolling through any number of cards; never clipped behind the bottom dock */
+html{scroll-behavior:auto;-webkit-text-size-adjust:100%}
+body.phone{overscroll-behavior-y:contain;padding-bottom:calc(130px + env(safe-area-inset-bottom))}
+body.play{padding-bottom:calc(130px + env(safe-area-inset-bottom))}
+.ticket-wrap{scroll-margin-top:150px;scroll-margin-bottom:130px}
+.tcell{-webkit-user-select:none;user-select:none}
+.tcell.num{touch-action:manipulation}
+#tickets .ticket-list{-webkit-overflow-scrolling:touch}
+@media (prefers-reduced-motion: reduce){.pcBall.newest{animation:none}}
+/* tablet / landscape: wider strip, one row of up to 14 */
+@media (min-width:700px){.pcNums{grid-template-columns:repeat(14,minmax(0,1fr))}.pcBall{max-width:48px;max-height:48px}}
+@media (orientation:landscape) and (max-height:500px){.pcNums{grid-template-columns:repeat(14,minmax(0,1fr));min-height:30px}.pcBall{max-height:34px;font-size:15px}}
+
+/* Once-per-phone first-time prompt on the Invite Friend button */
+.invite-hint{position:fixed;z-index:10050;box-sizing:border-box;max-width:min(250px,calc(100vw - 16px));background:#fff6d6;color:#1b1206;border:2px solid #1b1206;border-radius:12px;padding:8px 12px;font-weight:800;font-size:14px;line-height:1.25;text-align:center;box-shadow:0 4px 14px #000a;pointer-events:auto;cursor:pointer;opacity:0;transition:opacity .35s ease;font-family:inherit}
+.invite-hint.show{opacity:1}
+.invite-hint::before{content:"";position:absolute;left:var(--arrow-x,50%);width:12px;height:12px;background:#fff6d6;border-left:2px solid #1b1206;border-top:2px solid #1b1206;transform:translateX(-50%) rotate(45deg)}
+.invite-hint[data-place="below"]::before{top:-8px}
+.invite-hint[data-place="above"]::before{bottom:-8px;transform:translateX(-50%) rotate(225deg)}
+@media (prefers-reduced-motion:reduce){.invite-hint{transition:none}}

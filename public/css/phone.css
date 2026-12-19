@@ -25,3 +25,17 @@ body.phone{font-size:18px;padding:12px 10px 120px;max-width:900px;margin:auto}
 .dock .claim{flex:1.5;font-size:30px;padding:.55em}
 .dock .claim.ready{animation:glowSun .8s infinite alternate}
 @keyframes glowSun{from{box-shadow:0 0 0 3px var(--sun),0 5px 0 #0006}to{box-shadow:0 0 0 9px var(--sun),0 0 30px var(--sun)}}
+
+/* OLL-330 thumb reach + next-step pulse (JS47) */
+@keyframes aoaNextPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,210,63,0),0 5px 0 #0006;filter:brightness(1)}50%{box-shadow:0 0 0 6px rgba(255,210,63,.45),0 0 26px 6px rgba(255,90,200,.45),0 5px 0 #0006;filter:brightness(1.08)}}
+.aoa-next-pulse{animation:aoaNextPulse 1.8s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.aoa-next-pulse{animation:none;outline:3px solid #ffd23f;outline-offset:2px}}
+.dock{flex-wrap:wrap}
+.dock .dockCall{flex:1 0 100%;font-size:26px;min-height:54px;padding:.35em .6em}
+.dock .dockCall[hidden]{display:none}
+/* phone ticket join screen: JOIN stays pinned at the bottom, within thumb reach */
+@media (max-width:820px){
+  #joinScreen .joinBtn{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:40;margin:0;width:auto;box-shadow:0 6px 0 #0006,0 0 0 6px #0b1f3a}
+  #joinScreen{padding-bottom:120px}
+}
+body.play:has(.dockCall:not([hidden])){padding-bottom:calc(200px + env(safe-area-inset-bottom))}

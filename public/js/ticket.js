@@ -1,3 +1,4 @@
+import { aoa, addFairgroundControl } from "/js/aoaBingo.js";
 import { TicketView } from "/js/ticket-view.js";
 import { ballColour } from "/js/drum.js";
 import * as A from "/js/audio.js";
@@ -5,6 +6,7 @@ import { winOverlay, toast, hintOnce, winnerBanner } from "/js/fx.js";
 import { AVATARS, avatarById } from "/shared/avatars.js";
 import { STAGES } from "/shared/bingo.js";
 import { setupOptionsMenu, paintCounts } from "/js/options.js";
+import { bindInviteButton } from "/js/inviteShare.js";
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -16,7 +18,7 @@ let ws = null, state = null, joined = false, gameId = null;
 A.settings.voice = 0; // the TV does the talking; phones do dabs + fanfare
 let opts = null, maxTickets = 6;
 
-const tv = new TicketView($("tickets"), { onDab: () => { A.unlock(); A.dab(); } });
+const tv = new TicketView($("tickets"), { onDab: () => { A.unlock(); A.dab(); aoa.playCoinClink(2); } });
 tv.onUndab = () => A.erase();
 function saveMe() { localStorage.setItem("bingo90.me", JSON.stringify(me)); }
 
@@ -54,8 +56,9 @@ function connect() {
 const send = m => ws && ws.readyState === 1 && ws.send(JSON.stringify(m));
 
 function showGame() {
-  if (joined) return; joined = true;
+  if (joined) return; joined = true; aoa.playTokenDrop(); // brass token drop on joining the game / getting tickets
   $("joinScreen").hidden = true; $("gameScreen").hidden = false;
+  window.scrollTo(0, 0); // the join form is long: start the game view at the top so the LAST CALLS strip sits above Ticket 1
   try { navigator.wakeLock && navigator.wakeLock.request("screen").catch(() => {}); } catch {}
   hintOnce("dab", "Tap a number to dab it — tap again to undo");
 }
@@ -91,6 +94,7 @@ function handle(m) {
   else if (m.t === "claim_result" && !m.ok) { A.buzz(); toast(m.msg, 3000); }
   else if (m.t === "win") {
     A.fanfare(m.stage);
+    if (m.stage >= 2) aoa.playCoinCascade(m.stage >= 3); else aoa.playCoinClink(3);
     const mine = m.pid === pid;
     winnerBanner(m.stage, mine ? "Well done " + m.name + "!" : m.name);
     if (mine) tv.flashWin(m.ticketIndex ?? 0, m.stage);
@@ -117,3 +121,9 @@ $("claim").onclick = () => { A.unlock(); send({ t: "claim", stage: state ? state
 window.__bingoPhone = { tv, get state() { return state; }, get pid() { return pid; } };
 // Rejoin automatically if this phone already has a seat in this room
 if (room && pid) connect();
+
+// One-tap Invite Friend: shares this room's ticket join link with mates.
+bindInviteButton($("inviteFriend"), "Seaside 90-Ball Bingo", () => (room ? location.origin + "/ticket?room=" + room : ""));
+
+// 🎡 Fairground on/off inside the ticket options menu (phones)
+{ const slot = document.getElementById("aoaFairRow"); if (slot) addFairgroundControl(slot, false); }

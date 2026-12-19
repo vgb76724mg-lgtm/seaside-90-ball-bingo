@@ -1,7 +1,8 @@
-<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><link rel="icon" href="/favicon.svg"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><link rel="icon" href="/favicon.svg"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Seaside 90-Ball Bingo — Solo</title><link rel="stylesheet" href="/css/bingo.css"><link rel="stylesheet" href="/css/phone.css"><link rel="stylesheet" href="/css/play.css"></head>
 <body class="phone play">
-<header class="ptop"><div class="brand mid">Seaside Bingo · Solo</div><span class="free">FREE PLAY · fun points only</span></header>
+<header class="ptop"><div class="brand mid">Seaside Bingo · Solo</div><button type="button" class="invite-friend-btn compact" id="inviteFriend" data-testid="btn-invite-friend">📲 Invite Friend</button>
+<span class="free">FREE PLAY · fun points only</span></header>
 <div class="playGrid">
   <section class="pleft">
     <div class="pcaller"><img id="callerImg" alt="caller" title="Tap to change caller"><div class="callTxt" id="callTxt">Pick your character, then press Eyes Down!</div></div>
@@ -13,6 +14,7 @@
     </div>
     <div class="pctl"><span>Auto-call:</span><button class="btn spd" data-speed="7000">Slow 7s</button><button class="btn spd" data-speed="5000">Medium 5s</button><button class="btn spd" data-speed="3500">Brisk 3.5s</button><button class="btn spd" data-speed="0">Manual</button></div>
     <details class="psettings"><summary>⚙ Sound settings</summary>
+      <div class="aoaFairSlot" style="margin:6px 0 8px"></div>
       <label>🎵 Music <input type="range" min="0" max="100" data-vol="music"></label>
       <label>🗣 Caller voice <input type="range" min="0" max="100" data-vol="voice"></label>
       <label>🔔 Sound effects <input type="range" min="0" max="100" data-vol="sfx"></label>
@@ -22,10 +24,11 @@
   <section class="pright">
     <div class="pme"><span>You:</span><div class="avatar-row" id="avatarPick"></div></div>
     <div class="pctl counts six"><span>Tickets:</span><button class="btn cnt" data-c="1">1</button><button class="btn cnt" data-c="2">2</button><button class="btn cnt" data-c="3">3</button><button class="btn cnt" data-c="4">4</button><button class="btn cnt" data-c="5">5</button><button class="btn cnt" data-c="6">6</button><button type="button" class="btn optsBtn" id="optsBtn" aria-label="Ticket options">⚙️</button></div>
+    <div class="prevCalls" id="prevCalls" aria-live="polite"><div class="pcHead"><span class="pcLbl">◀ LAST CALLS</span><span class="pcCards" hidden></span><span class="pcCount">0/90</span></div><div class="pcNums"><span class="pcEmpty">Previous calls appear here…</span></div></div>
     <div id="tickets"></div>
   </section>
 </div>
-<div class="dock"><button class="btn auto" id="auto">Auto-Dab: OFF</button><button class="btn undo" id="undo" aria-label="Undo last dab">↶ Undo Dab</button><button class="btn pink claim" id="claim">BINGO! CLAIM</button></div>
-<script type="module" src="/js/play.js"></script>
+<div class="dock"><button type="button" class="btn sun dockCall" id="dockCall" data-act="start">▶ Eyes Down!</button><button class="btn auto" id="auto">Auto-Dab: OFF</button><button class="btn undo" id="undo" aria-label="Undo last dab">↶ Undo Dab</button><button class="btn pink claim" id="claim">BINGO! CLAIM</button></div>
+<script type="module" src="/js/play.js?v=caller2"></script>
 <div class="winner-banner" id="winnerBanner" hidden></div>
 </body></html>

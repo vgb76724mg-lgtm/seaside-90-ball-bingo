@@ -7,5 +7,7 @@ export const AVATARS = [
   { id: "gav", name: "Plasterer Gav", img: "/avatars/gav.png", tag: "Smooth as a skim coat" },
   { id: "itch", name: "Itch", img: "/avatars/itch.png", tag: "Woof! Good girl" },
   { id: "perp_boy", name: "Perp Boy", img: "/avatars/perp_boy.png", tag: "On yer bike!" },
+  { id: "alice", name: "Alice", img: "/avatars/alice.png", tag: "Eyes down, kettle on!" },
+  { id: "tiggy_kid", name: "Tiggy Kid", img: "/avatars/tiggy_kid.png", tag: "Tag, you're it!" },
 ];
 export const avatarById = id => AVATARS.find(a => a.id === id) || AVATARS[0];

@@ -42,3 +42,20 @@ body.tv{height:100vh;overflow:hidden;display:flex;flex-direction:column;font-siz
 .brand.huge{font-size:8vmin}.hugebtn{font-size:5vmin;padding:.5em 1.2em}
 .oneToGo{background:#ff4f9a;color:#fff;font-weight:900;font-size:2.6vmin;border-radius:1.2vmin;padding:.5vmin 1vmin;text-align:center;animation:pulse 1s infinite}
 .maxPick{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}.maxPick .btn{font-size:22px;padding:.4em 0}
+/* One-tap Invite Friend sits in the host controls bar */
+.controls .invite-friend-btn{font-size:max(14px,2.1vmin);min-height:40px}
+
+/* TV join QR: start-menu opener card + between-games interval card (black on crisp white, quiet zone) */
+.opener{background:#0b1f3af7}
+.openerInner{display:flex;align-items:center;justify-content:center;gap:6vmin;flex-wrap:wrap;padding:3vmin}
+.tvQrCard{background:#fff;color:#111;border-radius:2.4vmin;padding:2.2vmin 2.4vmin 1.8vmin;border:1vmin solid var(--sun);text-align:center;box-shadow:0 0 6vmin rgba(255,210,63,.45),0 1.2vmin 3vmin #0009}
+.tvQrCard img{display:block;background:#fff;image-rendering:pixelated;margin:0 auto}
+.tvQrLabel{font-weight:900;font-size:3.2vmin;margin-top:1vmin;color:#111}
+.tvQrRoom{font-weight:800;font-size:2.6vmin;color:#333}.tvQrRoom b{font-size:4.6vmin;letter-spacing:.15em;color:#111;font-family:"Arial Black",Arial,sans-serif}
+.openerQr img{width:40vmin;height:40vmin;max-width:44vw;max-height:52vh;object-fit:contain}
+.intervalQr{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:#0b1f3acc;pointer-events:none}
+.intervalQr[hidden]{display:none}
+.intervalQrCard img{width:52vmin;height:52vmin;max-height:60vh;object-fit:contain}
+.intervalQrCard .tvQrLabel{font-size:4.2vmin}
+.intervalKicker{font-weight:900;letter-spacing:.18em;font-size:2.4vmin;color:#b8327a}
+.intervalHint{font-size:2.2vmin;color:#444;font-weight:700;margin-top:.4vmin}

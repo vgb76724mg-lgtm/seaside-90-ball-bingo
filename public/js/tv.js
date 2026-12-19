@@ -1,9 +1,12 @@
+import { aoa, addFairgroundControl } from "/js/aoaBingo.js";
 import { Drum, ballColour } from "/js/drum.js";
 import { buildBoard, paintBoard } from "/js/board.js";
 import * as A from "/js/audio.js";
+import * as CC from "/js/caller-clips.js";
 import { winOverlay, toast, hintOnce, winnerBanner } from "/js/fx.js";
 import { AVATARS, avatarById } from "/shared/avatars.js";
 import { STAGES, BANTER } from "/shared/bingo.js";
+import { bindInviteButton } from "/js/inviteShare.js";
 
 const $ = id => document.getElementById(id);
 const drum = new Drum($("drum"));
@@ -23,6 +26,23 @@ function paintQR() {
   $("code").textContent = code;
   $("qr").src = "/qr.svg?text=" + encodeURIComponent(joinUrl());
   $("url").textContent = joinUrl();
+  // Same offline QR (local /qr.svg) on the start-menu opener card and the between-games card.
+  for (const id of ["openerQr", "intervalQrImg"]) { const el = $(id); if (el) el.src = $("qr").src; }
+  for (const id of ["openerCode", "intervalCode"]) { const el = $(id); if (el) el.textContent = code; }
+}
+// Between-games / lobby interval: big "Scan to join next game" card once the game is over,
+// shown after the Full House celebration has cleared; tucked away while balls are drawing.
+let intervalTimer = null, lastStatus = null;
+function updateIntervalQr(m) {
+  const box = $("intervalQr"); if (!box) return;
+  const over = m.status === "over";
+  if (!over) { clearTimeout(intervalTimer); intervalTimer = null; box.hidden = true; lastStatus = m.status; return; }
+  if (lastStatus !== "over") {
+    clearTimeout(intervalTimer);
+    const delay = lastStatus === null ? 0 : 7500; // let the winner overlay + banner finish first
+    intervalTimer = setTimeout(() => { if (state && state.status === "over") box.hidden = false; }, delay);
+  }
+  lastStatus = m.status;
 }
 function connect() {
   ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
@@ -41,6 +61,12 @@ function talk(text, slot) {
   $("bubble").textContent = text;
   const c = $("caller"); c.classList.remove("talk"); void c.offsetWidth; c.classList.add("talk");
   A.speak(text, slot);
+}
+// UK caller clips: real Yarmouth call for 4/5/7/8/11/22 replaces the spoken call so it is not talked over.
+function talkBall(n, text) {
+  $("bubble").textContent = text;
+  const c = $("caller"); c.classList.remove("talk"); void c.offsetWidth; c.classList.add("talk");
+  if (!CC.playBallCall(n)) A.speak(text, String(n));
 }
 function renderStages(stage, status) {
   const el = $("stages"); el.innerHTML = "";
@@ -73,6 +99,7 @@ function handle(m) {
   if (m.t === "hosted") { code = m.code; sessionStorage.setItem("bingo90.room", code); paintQR(); }
   else if (m.t === "state") {
     const first = !state; state = m;
+    updateIntervalQr(m);
     renderStages(m.stage, m.status); renderPlayers(m.players); paintBoard($("board"), m.called); renderOneToGo(m);
     document.querySelectorAll("#maxPick .mx").forEach(b => b.classList.toggle("sel", +b.dataset.m === (m.maxTickets || 6)));
     $("count").textContent = m.called.length + " / 90 called";
@@ -84,12 +111,12 @@ function handle(m) {
     m.called.slice(-6, -1).reverse().forEach(n => { const s = document.createElement("span"); s.textContent = n; s.style.setProperty("--c", ballColour(n)); rec.appendChild(s); });
     if (m.status === "waiting" && !m.called.length) { drum.setCalled([]); showBall(null); }
   }
-  else if (m.t === "eyesdown") { A.gong(); talk(m.line + " " + BANTER.line1, "eyesDown"); drum.kick(); }
+  else if (m.t === "eyesdown") { A.gong(); if (CC.playOpener()) { $("bubble").textContent = m.line + " " + BANTER.line1; const c = $("caller"); c.classList.remove("talk"); void c.offsetWidth; c.classList.add("talk"); } else talk(m.line + " " + BANTER.line1, "eyesDown"); drum.kick(); }
   else if (m.t === "ball") {
     drum.kick(); A.tick();
     setTimeout(() => {
       drum.setCalled(state ? [...state.called] : [m.n]); showBall(m.n); A.chime();
-      setTimeout(() => talk(m.call, String(m.n)), 450);
+      setTimeout(() => talkBall(m.n, m.call), 450);
       if ($("rotate").checked && ++ballsSinceCaller >= 10) { ballsSinceCaller = 0; const i = AVATARS.findIndex(a => a.id === (state && state.caller)); send({ t: "caller", caller: AVATARS[(i + 1) % AVATARS.length].id }); }
     }, 700);
   }
@@ -97,14 +124,17 @@ function handle(m) {
   else if (m.t === "bogus") { A.buzz(); talk("Sorry " + m.name + ". " + m.line, "bogus"); }
   else if (m.t === "win") {
     A.fanfare(m.stage);
-    talk(m.line + " " + m.name + " wins " + m.stageName + "!" + (m.stage === 1 ? " " + BANTER.line2 : m.stage === 2 ? " " + BANTER.full : ""), "win" + m.stage);
+    if (m.stage >= 2) aoa.playCoinCascade(m.stage >= 3); else aoa.playCoinClink(3);
+    { const winText = m.line + " " + m.name + " wins " + m.stageName + "!" + (m.stage === 1 ? " " + BANTER.line2 : m.stage === 2 ? " " + BANTER.full : "");
+      // Caller shout (Line!/Two lines!/House!/Bingo!/Here!) first, then the spoken winner announcement.
+      if (CC.playWinCall(m.stage)) { $("bubble").textContent = winText; setTimeout(() => talk(winText, "win" + m.stage), m.stage === 3 ? 1900 : 1500); } else talk(winText, "win" + m.stage); }
     winnerBanner(m.stage, m.name + " wins " + m.stageName + "!");
     winOverlay({ title: m.stage === 3 ? "FULL HOUSE!" : "BINGO! " + m.stageName, sub: m.name + " wins " + m.stageName + "! 🎉 (fun points only)", avatarImg: avatarById(m.avatar).img });
   }
 }
 
 // controls
-$("start").onclick = () => { A.unlock(); send({ t: "start" }); };
+$("start").onclick = () => { A.unlock(); aoa.playTokenDrop(); send({ t: "start" }); };
 $("next").onclick = () => { A.unlock(); send({ t: "next" }); };
 document.querySelectorAll(".spd").forEach(b => b.onclick = () => send({ t: "speed", speed: b.dataset.speed }));
 $("newgame").onclick = () => { if (confirm("Start a brand new game? Everyone gets fresh tickets.")) send({ t: "newgame" }); };
@@ -115,8 +145,13 @@ document.querySelectorAll("[data-vol]").forEach(inp => { inp.value = Math.round(
 $("musicToggle").onclick = () => { if (A.musicPlaying()) A.stopMusic(); else A.startMusic(); $("musicToggle").textContent = "Music: " + (A.musicPlaying() ? "on" : "off"); };
 const pick = $("callerPick");
 for (const a of AVATARS) { const b = document.createElement("button"); b.className = "avatar-pick"; b.dataset.id = a.id; b.innerHTML = '<img alt="" src="' + a.img + '"><span>' + a.name + "</span>"; b.onclick = () => send({ t: "caller", caller: a.id }); pick.appendChild(b); }
-A.loadVoiceSlots().then(s => { $("slots").value = JSON.stringify(s, null, 1); });
+CC.preloadCallerClips(); A.loadVoiceSlots().then(s => { $("slots").value = JSON.stringify(s, null, 1); });
 $("saveSlots").onclick = () => { try { A.setVoiceSlots(JSON.parse($("slots").value || "{}")); toast("Voice slots saved ✔"); } catch { toast("That isn't valid JSON — check the commas and quotes"); } };
 $("openHall").onclick = () => { A.unlock(); A.startMusic(); $("musicToggle").textContent = "Music: on"; $("opener").remove(); talk("Welcome to the seaside bingo hall! Scan the QR code to grab your ticket.", "welcome"); hintOnce("tvcaller", "Tip: tap the caller to swap who's calling"); };
 window.__bingoTV = { get state() { return state; }, get code() { return code; }, joinUrl };
 resolveBase().then(() => { paintQR(); connect(); });
+
+// One-tap Invite Friend: shares the phone ticket join link for this hall.
+bindInviteButton($("inviteFriend"), "Seaside 90-Ball Bingo", () => (code ? location.origin + "/ticket?room=" + code : ""));
+
+addFairgroundControl(document.querySelector(".aoaFairSlot"));

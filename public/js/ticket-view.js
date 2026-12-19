@@ -3,6 +3,7 @@
 // Big Numbers mode, last-called highlight. Ticket identity = original deal index (data-ti),
 // so claims, Undo Dab and the flashing winner row always land on the right ticket after re-sorting.
 import { ticketToGo } from "/shared/bingo.js";
+import { paintPrevCalls } from "/js/prevCalls.js";
 const INKS = ["#ff2e88", "#ff2e88", "#7b2cff", "#0094ff"];
 export class TicketView {
   constructor(el, { onDab } = {}) {
@@ -81,28 +82,21 @@ export class TicketView {
     this.el.classList.toggle("compact", this.mode === "compact");
     this.el.classList.toggle("big", this.mode === "big");
     this.el.classList.toggle("many", n >= 4); document.body.classList.toggle("many", n >= 4);
-    const wraps = [...this.list.children];
-    wraps.forEach(w => { w.hidden = false; });
+    // Scroll mode (Gavin, 19 Dec 2026): every ticket is shown in one vertical stack and the page scrolls
+    // up and down through them, so the pager is no longer needed.
+    for (const w of this.list.children) w.hidden = false;
     this.pager.hidden = true;
-    let per = n || 1;
-    if (this.mode !== "normal") {
-      const avail = this.availHeight();
-      const hs = wraps.map(w => w.offsetHeight);
-      const h = Math.max(...hs, 1), gap = this.mode === "compact" ? 6 : 10;
-      const fitCount = Math.max(1, Math.floor((avail + gap) / (h + gap)));
-      if (fitCount < n) {
-        this.pager.hidden = false;
-        // the pager sits inside #tickets, so take its height off the space left for tickets
-        const avail2 = this.availHeight() - this.pager.offsetHeight - 6;
-        per = Math.max(1, Math.floor((avail2 + gap) / (h + gap)));
-        // Big Numbers: fewer tickets per screen, and grow them (wider) if there's spare height.
-        if (this.mode === "big" && n > 1) per = Math.min(per, Math.max(1, Math.floor(per / 1.5)), 2);
-      }
-    }
-    this.perPage = per; this.pages = Math.max(1, Math.ceil(n / per));
-    if (this.page > this.pages - 1) this.page = this.pages - 1;
-    this.pager.hidden = this.pages <= 1;
+    this.perPage = n || 1; this.pages = 1; this.page = 0;
     this.applyPages();
+    this.pinStrip();
+  }
+  /** Keep the sticky LAST CALLS strip pinned just below the sticky top bar (phone /ticket) or at the top (/play). */
+  pinStrip() {
+    const strip = this.el.previousElementSibling && this.el.previousElementSibling.classList.contains("prevCalls") ? this.el.previousElementSibling : document.querySelector(".prevCalls");
+    if (!strip) return;
+    const bar = document.querySelector("#gameScreen .bar");
+    const top = bar && bar.offsetParent !== null && getComputedStyle(bar).position === "sticky" ? Math.round(bar.getBoundingClientRect().height) : 0;
+    strip.style.top = top + "px";
   }
   /** Height available for tickets between the top of #tickets and the fixed dock (minus anything below #tickets). */
   availHeight() {
@@ -139,7 +133,11 @@ export class TicketView {
   }
   /** Show the page that holds ticket ti (used by the winner flash). */
   showTicket(ti) {
-    if (this.pages <= 1) return;
+    if (this.pages <= 1) {
+      const w = this.wrapOf(ti);
+      if (w && this.tickets.length > 2) { const r = w.getBoundingClientRect(); if (r.top < 0 || r.bottom > window.innerHeight) w.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+      return;
+    }
     const pos = this.order().indexOf(ti); if (pos < 0) return;
     this.goPage(Math.floor(pos / this.perPage));
   }
@@ -192,6 +190,7 @@ export class TicketView {
       wrap.classList.toggle("ready", togo === 0);
     });
     this.layout();
+    paintPrevCalls(this.calledList, this.tickets.length);
     this.onChange && this.onChange();
   }
   /** true if all called numbers on the player's tickets are dabbed (and at least one ball is out) */

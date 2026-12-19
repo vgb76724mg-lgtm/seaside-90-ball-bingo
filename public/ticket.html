@@ -6,25 +6,27 @@
   <span class="free">FREE PLAY · fun points only</span>
   <div id="codeBox" hidden><h2>Room code from the TV</h2><input id="codeIn" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="ABCD"></div>
   <h2>1. Who are you?</h2>
-  <div class="names"><button class="btn nm" data-n="Grandma">Grandma</button><button class="btn nm" data-n="Grandad">Grandad</button><button class="btn nm" data-n="Gavin">Gavin</button></div>
+  <div class="names"><button class="btn nm" data-n="Grandma">Grandma</button><button class="btn nm" data-n="Grandad">Grandad</button><button class="btn nm" data-n="Mate">Mate</button></div>
   <input id="nameIn" maxlength="16" placeholder="…or type a name" autocomplete="off">
   <h2>2. Pick your character</h2>
   <div class="avatar-grid" id="avatarPick"></div>
   <h2>3. How many tickets?</h2>
   <div class="counts six"><button class="btn cnt" data-c="1">1</button><button class="btn cnt" data-c="2">2</button><button class="btn cnt" data-c="3">3</button><button class="btn cnt" data-c="4">4</button><button class="btn cnt" data-c="5">5</button><button class="btn cnt" data-c="6">6</button></div>
   <p class="cntNote" id="cntNote">6 = the full strip: every number 1–90, once each</p>
-  <button class="btn sun joinBtn" id="joinBtn">JOIN THE GAME ▶</button>
+  <button class="btn sun joinBtn aoa-next-pulse" id="joinBtn">JOIN THE GAME ▶</button>
   <p class="err" id="err"></p>
 </section>
 <section id="gameScreen" class="screen" hidden>
   <div class="bar">
     <span class="badge" id="me"><img alt=""><span></span></span>
+    <button type="button" class="invite-friend-btn compact" id="inviteFriend" data-testid="btn-invite-friend">📲 Invite</button>
     <button type="button" class="btn optsBtn" id="optsBtn" aria-label="Ticket options">⚙️</button>
     <div class="callerMini"><img id="callerImg" alt=""><div class="mini"><div class="cur" id="cur">–</div></div></div>
   </div>
   <div class="callTxt" id="callTxt">Waiting for the caller… eyes on the TV!</div>
   <div class="stages" id="stages"></div>
   <div class="changeT" id="changeT" hidden><span class="changeLbl" id="changeLbl"></span><span class="counts six small"><button class="btn cnt2" data-c="1">1</button><button class="btn cnt2" data-c="2">2</button><button class="btn cnt2" data-c="3">3</button><button class="btn cnt2" data-c="4">4</button><button class="btn cnt2" data-c="5">5</button><button class="btn cnt2" data-c="6">6</button></span></div>
+  <div class="prevCalls" id="prevCalls" aria-live="polite"><div class="pcHead"><span class="pcLbl">◀ LAST CALLS</span><span class="pcCards" hidden></span><span class="pcCount">0/90</span></div><div class="pcNums"><span class="pcEmpty">Previous calls appear here…</span></div></div>
   <div id="tickets"></div>
   <div class="dock">
     <button class="btn auto" id="auto">Auto-Dab: OFF</button>

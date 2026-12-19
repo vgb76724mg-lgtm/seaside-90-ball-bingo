@@ -19,3 +19,4 @@ body.play .dock{max-width:1400px}
 .pctl.counts.six .btn{min-width:0;padding:.4em 0}
 .pctl.counts.six .optsBtn{padding:.2em .3em;min-width:46px}
 .playGrid > *{min-width:0}
+body.play{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
