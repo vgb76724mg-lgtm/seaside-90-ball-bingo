@@ -2,7 +2,7 @@ import { aoa, addFairgroundControl, mountBingoVolumePill } from "/js/aoaBingo.js
 import { Drum, ballColour } from "/js/drum.js";
 import { buildBoard, paintBoard } from "/js/board.js";
 import * as A from "/js/audio.js?v=balls1";
-import * as CC from "/js/caller-clips.js";
+import * as CV from "/js/caller-voice.js"; // OLL-355 British caller voice + crowd call-and-response (synth only)
 import { winOverlay, toast, hintOnce, winnerBanner } from "/js/fx.js";
 import { AVATARS, avatarById } from "/shared/avatars.js";
 import { STAGES, BANTER } from "/shared/bingo.js";
@@ -58,15 +58,15 @@ function setCaller(id) {
   document.querySelectorAll("#callerPick .avatar-pick").forEach(b => b.classList.toggle("sel", b.dataset.id === a.id));
 }
 function talk(text, slot) {
-  $("bubble").textContent = text;
+  CV.showLine($("bubble"), text);
   const c = $("caller"); c.classList.remove("talk"); void c.offsetWidth; c.classList.add("talk");
-  A.speak(text, slot);
+  CV.callOut(text, { slot });
 }
-// UK caller clips: real Yarmouth call for 4/5/7/8/11/22 replaces the spoken call so it is not talked over.
+// OLL-355: British caller rhyme (speech synthesis) + crowd call-and-response badge/voice/synth effect.
 function talkBall(n, text) {
-  $("bubble").textContent = text;
+  CV.showCall($("bubble"), n, text);
   const c = $("caller"); c.classList.remove("talk"); void c.offsetWidth; c.classList.add("talk");
-  if (!CC.playBallCall(n)) A.speak(text, String(n));
+  CV.callBall(n);
 }
 function renderStages(stage, status) {
   const el = $("stages"); el.innerHTML = "";
@@ -121,9 +121,9 @@ function handle(m) {
     $("start").disabled = m.status !== "waiting";
     const rec = $("recent"); rec.innerHTML = "";
     m.called.slice(-6, -1).reverse().forEach(n => { const s = document.createElement("span"); s.textContent = n; s.style.setProperty("--c", ballColour(n)); rec.appendChild(s); });
-    if (m.status === "waiting" && !m.called.length) { drum.setCalled([]); showBall(null); }
+    if (m.status === "waiting" && !m.called.length) { drum.setCalled([]); showBall(null); CV.stopCaller(); }
   }
-  else if (m.t === "eyesdown") { A.gong(); if (CC.playOpener()) { $("bubble").textContent = m.line + " " + BANTER.line1; const c = $("caller"); c.classList.remove("talk"); void c.offsetWidth; c.classList.add("talk"); } else talk(m.line + " " + BANTER.line1, "eyesDown"); drum.kick(); }
+  else if (m.t === "eyesdown") { A.gong(); CV.showLine($("bubble"), m.line + " " + BANTER.line1); { const c = $("caller"); c.classList.remove("talk"); void c.offsetWidth; c.classList.add("talk"); } CV.callOpener(m.line + " " + BANTER.line1); drum.kick(); }
   else if (m.t === "ball") {
     drum.kick(); A.tick(); A.ballTumble(0.7); // hollow bingo balls rattle in the cage, chute-pop lands with the ball
     setTimeout(() => {
@@ -139,8 +139,8 @@ function handle(m) {
     A.fanfare(m.stage); if (m.stage >= 3) { aoa.playCashDrawer(); aoa.playCoinTrough(12); } else aoa.playCoinClink(3);
     if (m.stage >= 2) aoa.playCoinCascade(m.stage >= 3); else aoa.playCoinClink(3);
     { const winText = m.line + " " + m.name + " wins " + m.stageName + "!" + (m.stage === 1 ? " " + BANTER.line2 : m.stage === 2 ? " " + BANTER.full : "");
-      // Caller shout (Line!/Two lines!/House!/Bingo!/Here!) first, then the spoken winner announcement.
-      if (CC.playWinCall(m.stage)) { $("bubble").textContent = winText; setTimeout(() => talk(winText, "win" + m.stage), m.stage === 3 ? 1900 : 1500); } else talk(winText, "win" + m.stage); }
+      // OLL-355: spoken winner announcement + pub crowd cheer/clap burst (bigger on Full House).
+      CV.showLine($("bubble"), winText); CV.callWin(winText, m.stage); }
     winnerBanner(m.stage, m.name + " wins " + m.stageName + "!");
     winOverlay({ title: m.stage === 3 ? "FULL HOUSE!" : "BINGO! " + m.stageName, sub: m.name + " wins " + m.stageName + "! 🎉 (fun points only)", avatarImg: avatarById(m.avatar).img });
   }
@@ -158,7 +158,7 @@ document.querySelectorAll("[data-vol]").forEach(inp => { inp.value = Math.round(
 $("musicToggle").onclick = () => { if (A.musicPlaying()) A.stopMusic(); else A.startMusic(); $("musicToggle").textContent = "Music: " + (A.musicPlaying() ? "on" : "off"); };
 const pick = $("callerPick");
 for (const a of AVATARS) { const b = document.createElement("button"); b.className = "avatar-pick"; b.dataset.id = a.id; b.innerHTML = '<img alt="" src="' + a.img + '"><span>' + a.name + "</span>"; b.onclick = () => send({ t: "caller", caller: a.id }); pick.appendChild(b); }
-CC.preloadCallerClips(); A.loadVoiceSlots().then(s => { $("slots").value = JSON.stringify(s, null, 1); });
+A.loadVoiceSlots().then(s => { $("slots").value = JSON.stringify(s, null, 1); });
 $("saveSlots").onclick = () => { try { A.setVoiceSlots(JSON.parse($("slots").value || "{}")); toast("Voice slots saved ✔"); } catch { toast("That isn't valid JSON — check the commas and quotes"); } };
 $("openHall").onclick = () => { A.unlock(); A.startMusic(); $("musicToggle").textContent = "Music: on"; $("opener").remove(); talk("Welcome to the seaside bingo hall! Scan the QR code to grab your ticket.", "welcome"); hintOnce("tvcaller", "Tip: tap the caller to swap who's calling"); };
 window.__bingoTV = { get state() { return state; }, get code() { return code; }, joinUrl };
@@ -169,6 +169,7 @@ bindInviteButton($("inviteFriend"), "Seaside 90-Ball Bingo", () => (code ? locat
 
 addFairgroundControl(document.querySelector(".aoaFairSlot"));
 mountBingoVolumePill($("bingoVolSlot"), { showMusic: true });
+CV.mountCallerToggle($("bingoVolSlot").parentElement); // OLL-355 caller voice ON/OFF pill in the TV top bar
 
 // OLL-334: 1-tap 📱 QR — pops the same clean centred join card open/closed at any time (e.g. a late mate walks in).
 (() => {

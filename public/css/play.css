@@ -20,3 +20,20 @@ body.play .dock{max-width:1400px}
 .pctl.counts.six .optsBtn{padding:.2em .3em;min-width:46px}
 .playGrid > *{min-width:0}
 body.play{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
+
+/* Follow-up polish: slim compact Tickets 1–6 pills on solo /play; picker hidden mid-game, ⚙️ stays (JS47). */
+body.play .pctl.counts.six{gap:5px;align-items:center}
+body.play .pctl.counts.six .tkOffer{font-size:14px;font-weight:800;white-space:nowrap;color:#cfe}
+body.play .pctl.counts.six .btn.cnt{min-height:30px;height:30px;font-size:16px;padding:0;border-radius:10px;box-shadow:0 2px 0 #0006;line-height:1}
+body.play .pctl.counts.six .optsBtn{min-width:34px;min-height:30px;height:30px;font-size:18px;padding:0 .25em;border-radius:10px}
+body.play .pctl.counts.six.midGame{display:flex;justify-content:flex-end;gap:0}
+body.play .pctl.counts.six.midGame .tkOffer, body.play .pctl.counts.six.midGame .btn.cnt{display:none}
+@media (max-width:400px), (max-height:700px){
+  body.play .pctl.counts.six{gap:4px}
+  body.play .pctl.counts.six .btn.cnt{min-height:28px;height:28px;font-size:15px}
+  body.play .pctl.counts.six .optsBtn{min-height:28px;height:28px;min-width:32px;font-size:16px}
+  body.play .pctl.counts.six .tkOffer{font-size:13px}
+}
+body.play #ticketPick[hidden]{display:none}
+body.play .pcHead .optsBtn{margin-left:6px;min-width:28px;min-height:24px;height:24px;padding:0 5px;font-size:14px;border-radius:8px;line-height:1;box-shadow:0 2px 0 #0006}
+body.play .pcHead{align-items:center}

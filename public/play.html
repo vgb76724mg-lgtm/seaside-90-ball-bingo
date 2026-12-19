@@ -1,5 +1,5 @@
 <!doctype html><html lang="en-GB"><head><meta charset="utf-8"><link rel="icon" href="/favicon.svg"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Seaside 90-Ball Bingo — Solo</title><link rel="stylesheet" href="/css/bingo.css"><link rel="stylesheet" href="/css/phone.css"><link rel="stylesheet" href="/css/play.css"></head>
+<title>Seaside 90-Ball Bingo — Solo</title><link rel="stylesheet" href="/css/bingo.css"><link rel="stylesheet" href="/css/phone.css"><link rel="stylesheet" href="/css/play.css?v=pills355"></head>
 <body class="phone play">
 <header class="ptop"><div class="brand mid">Seaside Bingo · Solo</div><button type="button" class="invite-friend-btn compact" id="inviteFriend" data-testid="btn-invite-friend">📲 Invite Friend</button>
 <span id="bingoVolSlot" style="display:inline-flex;align-items:center"></span><span class="free">FREE PLAY · fun points only</span></header>
@@ -22,7 +22,7 @@
     </details>
   </section>
   <section class="pright">
-    <div class="pctl counts six"><span>Tickets:</span><button class="btn cnt" data-c="1">1</button><button class="btn cnt" data-c="2">2</button><button class="btn cnt" data-c="3">3</button><button class="btn cnt" data-c="4">4</button><button class="btn cnt" data-c="5">5</button><button class="btn cnt" data-c="6">6</button><button type="button" class="btn optsBtn" id="optsBtn" aria-label="Ticket options">⚙️</button></div>
+    <div class="pctl counts six" id="ticketPick"><span class="tkOffer" id="tkOffer">Tickets:</span><button class="btn cnt" data-c="1">1</button><button class="btn cnt" data-c="2">2</button><button class="btn cnt" data-c="3">3</button><button class="btn cnt" data-c="4">4</button><button class="btn cnt" data-c="5">5</button><button class="btn cnt" data-c="6">6</button><button type="button" class="btn optsBtn" id="optsBtn" aria-label="Ticket options">⚙️</button></div>
     <div class="prevCalls" id="prevCalls" aria-live="polite"><div class="pcHead"><span class="pcLbl">◀ LAST CALLS</span><span class="pcCards" hidden></span><span class="pcCount">0/90</span></div><div class="pcNums"><span class="pcEmpty">Previous calls appear here…</span></div></div>
     <div id="tickets"></div>
   </section>

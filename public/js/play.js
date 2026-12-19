@@ -4,7 +4,7 @@ import { Drum, ballColour } from "/js/drum.js";
 import { buildBoard, paintBoard } from "/js/board.js";
 import { TicketView } from "/js/ticket-view.js";
 import * as A from "/js/audio.js?v=balls1";
-import * as CC from "/js/caller-clips.js";
+import * as CV from "/js/caller-voice.js"; // OLL-355 British caller voice + crowd call-and-response (synth only)
 import { winOverlay, toast, hintOnce, winnerBanner } from "/js/fx.js";
 import { AVATARS, avatarById } from "/shared/avatars.js";
 import { bindInviteButton } from "/js/inviteShare.js";
@@ -31,7 +31,7 @@ const save = () => localStorage.setItem("bingo90.solo", JSON.stringify(me));
 function newGame() {
   clearTimeout(timer); draw = makeDraw(); called = []; stage = 1; status = "waiting";
   tv.stage = 1; tv.clearDabs(); tv.setTickets(generateTickets(me.count)); tv.setCalled([]);
-  drum.setCalled([]); setBall(null); paint(); $("callTxt").textContent = "Pick your tickets, then press Eyes Down!";
+  drum.setCalled([]); setBall(null); paint(); CV.stopCaller(); CV.showLine($("callTxt"), "Pick your tickets, then press Eyes Down!");
 }
 function paint() {
   paintBoard($("board"), called);
@@ -44,13 +44,29 @@ function paint() {
   $("callerImg").src = avatarById(caller).img;
   $("claim").classList.toggle("ready", status === "playing" && tv.canClaim(stage));
   syncDockCall();
+  syncTicketPick();
+}
+// Follow-up polish: slim Tickets 1–6 picker only before play (pre-game + between games); hidden while a game is on, gear stays.
+function syncTicketPick() {
+  const row = $("ticketPick"); if (!row) return;
+  const playing = status === "playing" || (status === "waiting" && called && called.length > 0);
+  row.classList.toggle("midGame", !!playing);
+  row.hidden = !!playing;
+  // Mid-game the ⚙️ moves into the LAST CALLS header so the whole picker row disappears but options stay one tap away.
+  const gear = $("optsBtn"), head = document.querySelector("#prevCalls .pcHead");
+  if (gear && head) {
+    if (playing && gear.parentElement !== head) head.appendChild(gear);
+    else if (!playing && gear.parentElement !== row) row.appendChild(gear);
+  }
+  const offer = $("tkOffer");
+  if (offer) offer.textContent = status === "over" ? "Want more tickets?" : "Tickets:";
 }
 // OLL-330: thumb-reach Start / Call / New Game in the fixed bottom dock (JS47).
 function syncDockCall() {
   const dc = $("dockCall"); if (!dc) return;
   let label = "", act = "";
   if (status === "waiting") { label = "▶ Eyes Down!"; act = "start"; }
-  else if (status === "playing" && !me.speed) { label = "🎱 Call Next Ball"; act = "next"; }
+  // Follow-up polish: no "Call Next Ball" in the bottom bar during play (auto-call handles it; Manual keeps the Next Ball button below).
   else if (status === "over") { label = "▶ New Game"; act = "new"; }
   dc.hidden = !act;
   if (act) { dc.textContent = label; dc.dataset.act = act; }
@@ -63,9 +79,9 @@ $("dockCall").onclick = () => {
   else if (act === "new") $("newgame").click();
 };
 function setBall(n) { const c = $("cur"); c.textContent = n ?? "–"; c.style.setProperty("--c", n ? ballColour(n) : "#ffd23f"); c.classList.remove("pop"); void c.offsetWidth; c.classList.add("pop"); }
-function say(t, slot) { $("callTxt").textContent = t; A.speak(t, slot); }
-// UK caller clips: real Yarmouth call for 4/5/7/8/11/22 replaces the spoken call so it is not talked over.
-function sayBall(n) { $("callTxt").textContent = CALLS[n]; if (!CC.playBallCall(n)) A.speak(CALLS[n], String(n)); }
+function say(t, slot) { CV.showLine($("callTxt"), t); CV.callOut(t, { slot }); }
+// OLL-355: British caller rhyme (speech synthesis) + crowd call-and-response badge/voice/synth effect.
+function sayBall(n) { CV.showCall($("callTxt"), n, CALLS[n]); CV.callBall(n); }
 function schedule(extra = 0) { clearTimeout(timer); if (live.on !== false) return; /* live room: the server calls the balls */ if (status === "playing" && me.speed) timer = setTimeout(nextBall, me.speed + extra); }
 function nextBall() {
   if (status === "waiting") status = "playing";
@@ -76,7 +92,7 @@ function nextBall() {
   if (called.length % 10 === 0) caller = AVATARS[(AVATARS.findIndex(a => a.id === caller) + 1) % AVATARS.length].id;
   schedule();
 }
-$("start").onclick = () => { A.unlock(); if (status !== "waiting") return; if (live.on !== false) { liveSend({ t: "start" }); aoa.playTokenDrop(); return; } aoa.playTokenDrop(); status = "playing"; A.gong(); if (CC.playOpener()) { $("callTxt").textContent = BANTER.eyesDown + " " + BANTER.line1; } else say(BANTER.eyesDown + " " + BANTER.line1, "eyesDown"); paint(); schedule(2500); };
+$("start").onclick = () => { A.unlock(); if (status !== "waiting") return; if (live.on !== false) { liveSend({ t: "start" }); aoa.playTokenDrop(); return; } aoa.playTokenDrop(); status = "playing"; A.gong(); CV.showLine($("callTxt"), BANTER.eyesDown + " " + BANTER.line1); CV.callOpener(BANTER.eyesDown + " " + BANTER.line1); paint(); schedule(2500); };
 $("next").onclick = () => { A.unlock(); if (live.on !== false) { liveSend({ t: "next" }); return; } clearTimeout(timer); nextBall(); };
 $("newgame").onclick = () => { aoa.playTokenDrop(); if (live.on !== false) { liveSend({ t: "newgame" }); return; } newGame(); };
 $("callerImg").onclick = () => { caller = AVATARS[(AVATARS.findIndex(a => a.id === caller) + 1) % AVATARS.length].id; if (live.on) liveSend({ t: "caller", caller }); paint(); };
@@ -93,7 +109,7 @@ $("claim").onclick = () => {
   winnerBanner(won, avatarById(me.avatar).name);
   tv.flashWin(res.ticketIndex ?? 0, won);
   winOverlay({ title: won === 3 ? "FULL HOUSE!" : "BINGO! " + STAGES[won], sub: avatarById(me.avatar).name + " wins " + STAGES[won] + "! 🎉 (fun points only)", avatarImg: avatarById(me.avatar).img });
-  $("callTxt").textContent = BANTER["win" + won]; if (!CC.playWinCall(won)) A.speak(BANTER["win" + won], "win" + won);
+  CV.showLine($("callTxt"), BANTER["win" + won]); CV.callWin(BANTER["win" + won], won);
   if (won === 3) { status = "over"; clearTimeout(timer); window.__bingoFeedback?.onGameEnd?.(); } else { stage++; tv.stage = stage; tv.refresh(); schedule(5000); }
   paint();
 };
@@ -101,7 +117,7 @@ const ap = $("avatarPick");
 if (ap) { for (const a of AVATARS) { const b = document.createElement("button"); b.className = "avatar-pick"; b.dataset.id = a.id; b.innerHTML = '<img alt="" src="' + a.img + '"><span>' + a.name + "</span>"; b.onclick = () => { me.avatar = a.id; save(); if (live.on) liveSendMe({ t: "avatar", avatar: a.id }); paint(); }; ap.appendChild(b); } }
 document.querySelectorAll("[data-vol]").forEach(inp => { inp.value = Math.round(A.settings[inp.dataset.vol] * 100); inp.oninput = () => { A.settings[inp.dataset.vol] = inp.value / 100; A.saveSettings(); }; });
 $("musicToggle").onclick = () => { if (A.musicPlaying()) A.stopMusic(); else A.startMusic(); $("musicToggle").textContent = "Music: " + (A.musicPlaying() ? "on" : "off"); };
-A.loadVoiceSlots(); CC.preloadCallerClips();
+A.loadVoiceSlots();
 tv.autoDab = me.auto;
 let opts = null;
 function flashAuto() { $("auto").classList.toggle("flashFull", !!(opts && opts.flashAuto && called && called.length && tv.allDabbed())); }
@@ -116,6 +132,7 @@ bindInviteButton(document.getElementById("inviteFriend"), "Seaside 90-Ball Bingo
 
 addFairgroundControl(document.querySelector(".aoaFairSlot"));
 mountBingoVolumePill($("bingoVolSlot"), { showMusic: true });
+CV.mountCallerToggle(document.querySelector(".pcaller")); // OLL-355 caller voice ON/OFF pill, tucked in the caller banner
 
 const HALL_HOST = "header.ptop";
 // OLL-347: compact hall badge "👥 24 in hall" (House Players make up the numbers) — no long player list on phones.
@@ -162,7 +179,7 @@ function onHostMsg(m) {
   tv.stage = stage; tv.setCalled(called); drum.setCalled(called);
   if (m.current != null && m.current !== live.lastN) { live.lastN = m.current; setBall(m.current); }
   if (m.current == null) live.lastN = null;
-  if (status === "waiting" && !called.length) $("callTxt").textContent = "New game — pick your tickets, then press Eyes Down!";
+  if (status === "waiting" && !called.length) { CV.stopCaller(); CV.showLine($("callTxt"), "New game — pick your tickets, then press Eyes Down!"); }
   paint();
 }
 function onMeMsg(m) {
@@ -172,7 +189,7 @@ function onMeMsg(m) {
     tv.setTickets(m.tickets); tv.setCalled(called || []); paint();
   } else if (m.t === "eyesdown") {
     A.gong(); const line = m.line + " " + BANTER.line1;
-    if (CC.playOpener()) $("callTxt").textContent = line; else say(line, "eyesDown");
+    CV.showLine($("callTxt"), line); CV.callOpener(line);
   } else if (m.t === "ball") { showLiveBall(m.n); }
   else if (m.t === "freshstart") { toast("📲 " + m.name + " joined — fresh game, new tickets for everyone!", 3200); }
   else if (m.t === "count_result") { if (!m.ok) toast(m.msg, 2800); }
@@ -183,7 +200,7 @@ function onMeMsg(m) {
     winnerBanner(won, m.name);
     if (m.pid === live.pid) tv.flashWin(m.ticketIndex ?? 0, won);
     winOverlay({ title: won === 3 ? "FULL HOUSE!" : "BINGO! " + STAGES[won], sub: m.name + " wins " + STAGES[won] + "! 🎉 (fun points only)", avatarImg: avatarById(m.avatar).img });
-    $("callTxt").textContent = m.line || BANTER["win" + won]; if (!CC.playWinCall(won)) A.speak(BANTER["win" + won], "win" + won);
+    CV.showLine($("callTxt"), m.line || BANTER["win" + won]); CV.callWin(BANTER["win" + won], won);
   }
 }
 function joinAsPlayer() {

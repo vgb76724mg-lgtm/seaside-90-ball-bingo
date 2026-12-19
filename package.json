@@ -8,7 +8,8 @@
     "start": "node server/index.js",
     "test": "node --test test/*.test.js",
     "e2e": "node verify/e2e.mjs",
-    "stress": "node verify/stress.mjs"
+    "stress": "node verify/stress.mjs",
+    "build": "node --check server/index.js && node --check shared/bingo.js && for f in public/js/*.js; do node --check \"$f\" || exit 1; done && node --test test/*.test.js"
   },
   "dependencies": {
     "express": "^5.1.0",

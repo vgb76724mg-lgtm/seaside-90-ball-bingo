@@ -195,3 +195,19 @@ body.play{padding-bottom:calc(130px + env(safe-area-inset-bottom))}
   body.phone .pcNums{min-height:28px}
   body.phone .tkPick .tkN{min-width:38px;min-height:32px;font-size:17px}
 }
+
+/* OLL-355: British caller rhyme + crowd call-and-response badge + compact caller voice ON/OFF pill (JS47). */
+.callRhyme{display:inline}
+.crowdBadge{display:inline-block;margin-left:.4em;padding:.08em .5em;border-radius:999px;background:#ff4f9a;color:#fff;border:2px solid #fff;font-size:.78em;line-height:1.25;white-space:nowrap;vertical-align:middle;box-shadow:0 2px 0 #0005;animation:crowdPop .45s cubic-bezier(.2,1.6,.4,1)}
+@keyframes crowdPop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
+@media (prefers-reduced-motion:reduce){.crowdBadge{animation:none}}
+.callerToggle{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:3px;min-height:32px;padding:3px 9px;border-radius:999px;border:2px solid #1d7a3a;background:linear-gradient(180deg,#46d36a,#2aa34c);color:#03210c;font:800 12px/1 system-ui,sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 2px 0 #0007}
+.callerToggle.off{border-color:#8a8f99;background:linear-gradient(180deg,#c9ccd3,#9ea3ad);color:#1c1f26}
+body.play .pcaller .callerToggle{align-self:center;margin-left:2px}
+body.tv .top .callerToggle{font-size:max(12px,1.5vmin);min-height:34px}
+@media (max-width:400px), (max-height:700px){
+  body.phone .crowdBadge{font-size:.8em;padding:.05em .45em;margin-left:.3em}
+  body.play .pcaller img{height:64px}
+  body.play .pcaller{gap:6px}
+  body.play .callerToggle{font-size:11px;padding:3px 7px;min-height:30px}
+}
