@@ -39,3 +39,6 @@ body.phone{font-size:18px;padding:12px 10px 120px;max-width:900px;margin:auto}
   #joinScreen{padding-bottom:120px}
 }
 body.play:has(.dockCall:not([hidden])){padding-bottom:calc(200px + env(safe-area-inset-bottom))}
+/* OLL-339: 1-tap escape from the TV room-code join screen to solo Bingo */
+#joinScreen .soloEscape{display:block;width:100%;box-sizing:border-box;text-align:center;text-decoration:none;font-size:22px;min-height:52px;padding:.6em .8em;margin:10px 0 4px;background:#3ee0c8;color:#012;border:3px solid #fff}
+#joinScreen .soloNote{font-size:14px;font-weight:700;opacity:.9;margin:2px 0 8px;text-align:center}

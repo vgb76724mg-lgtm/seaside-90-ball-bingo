@@ -26,7 +26,7 @@ const save = () => localStorage.setItem("bingo90.solo", JSON.stringify(me));
 function newGame() {
   clearTimeout(timer); draw = makeDraw(); called = []; stage = 1; status = "waiting";
   tv.stage = 1; tv.clearDabs(); tv.setTickets(generateTickets(me.count)); tv.setCalled([]);
-  drum.setCalled([]); setBall(null); paint(); $("callTxt").textContent = "Press Eyes Down to start!";
+  drum.setCalled([]); setBall(null); paint(); $("callTxt").textContent = "Pick your tickets, then press Eyes Down!";
 }
 function paint() {
   paintBoard($("board"), called);
