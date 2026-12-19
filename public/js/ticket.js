@@ -83,6 +83,7 @@ function handle(m) {
     tv.setTickets(m.tickets); showGame(); updateClaim(); document.body.classList.toggle("manyTk", m.tickets.length >= 2);
   } else if (m.t === "state") {
     if (m.gameId != null && m.gameId !== gameId) { if (gameId != null) tv.clearDabs(); gameId = m.gameId; }
+    if (m.status === "over" && state && state.status !== "over") window.__bingoFeedback?.onGameEnd?.(); // OLL-349
     state = m; tv.stage = m.stage; tv.setCalled(m.called); renderStages(m.stage, m.status);
     paintHall(m);
     maxTickets = m.maxTickets || 6; selCnt();

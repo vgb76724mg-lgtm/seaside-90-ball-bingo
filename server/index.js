@@ -29,6 +29,25 @@ export function createBingoServer() {
   app.use("/shared", express.static(path.join(ROOT, "shared")));
   app.use(express.static(path.join(ROOT, "public"), { extensions: ["html"] }));
   app.get("/favicon.ico", (_q, res) => res.redirect(301, "/favicon.svg"));
+  // OLL-349: emoji feedback votes (in-memory, capped 200) + best-effort JSONL log on disk.
+  const feedbackVotes = [];
+  const FEEDBACK_MOODS = ["love", "happy", "meh", "grumpy"];
+  app.post("/api/feedback", express.json({ limit: "4kb" }), (req, res) => {
+    const b = req.body && typeof req.body === "object" ? req.body : {};
+    const mood = String(b.mood || "");
+    if (!FEEDBACK_MOODS.includes(mood)) return res.status(400).json({ ok: false, error: "bad mood" });
+    const str = (v, n) => String(v == null ? "" : v).trim().slice(0, n);
+    const entry = { ts: new Date().toISOString(), mood, note: str(b.note, 180), page: str(b.page, 60), player: str(b.player, 24), room: str(b.room, 8) };
+    feedbackVotes.push(entry);
+    if (feedbackVotes.length > 200) feedbackVotes.splice(0, feedbackVotes.length - 200);
+    import("node:fs").then(fs => { try { fs.appendFileSync("/tmp/seaside_bingo_feedback.jsonl", JSON.stringify(entry) + "\n"); } catch {} }).catch(() => {});
+    res.json({ ok: true });
+  });
+  app.get("/api/feedback", (_q, res) => {
+    const summary = { love: 0, happy: 0, meh: 0, grumpy: 0 };
+    for (const v of feedbackVotes) summary[v.mood]++;
+    res.set("Cache-Control", "no-store").json({ count: feedbackVotes.length, summary, recent: feedbackVotes.slice(-50).reverse() });
+  });
   app.get("/api/info", (_q, res) => res.json({ lan: lanAddresses() }));
   app.get("/qr.svg", (req, res) => {
     const text = String(req.query.text || "").slice(0, 200);

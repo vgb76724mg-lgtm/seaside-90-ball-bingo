@@ -94,7 +94,7 @@ $("claim").onclick = () => {
   tv.flashWin(res.ticketIndex ?? 0, won);
   winOverlay({ title: won === 3 ? "FULL HOUSE!" : "BINGO! " + STAGES[won], sub: avatarById(me.avatar).name + " wins " + STAGES[won] + "! 🎉 (fun points only)", avatarImg: avatarById(me.avatar).img });
   $("callTxt").textContent = BANTER["win" + won]; if (!CC.playWinCall(won)) A.speak(BANTER["win" + won], "win" + won);
-  if (won === 3) { status = "over"; clearTimeout(timer); } else { stage++; tv.stage = stage; tv.refresh(); schedule(5000); }
+  if (won === 3) { status = "over"; clearTimeout(timer); window.__bingoFeedback?.onGameEnd?.(); } else { stage++; tv.stage = stage; tv.refresh(); schedule(5000); }
   paint();
 };
 const ap = $("avatarPick");
@@ -156,6 +156,7 @@ function onHostMsg(m) {
     const first = live.gameId === null; live.gameId = m.gameId; live.lastN = null;
     if (!first) { tv.clearDabs(); setBall(null); }
   }
+  if (m.status === "over" && status !== "over") window.__bingoFeedback?.onGameEnd?.(); // OLL-349
   called = m.called.slice(); stage = m.stage; status = m.status; caller = m.caller || caller;
   paintHall(m);
   tv.stage = stage; tv.setCalled(called); drum.setCalled(called);
