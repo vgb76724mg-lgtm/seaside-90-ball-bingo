@@ -1,0 +1,21 @@
+body.play{max-width:1400px}
+body.play .dock{max-width:1400px}
+.ptop{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+.playGrid{display:grid;grid-template-columns:minmax(300px,420px) 1fr;gap:16px;align-items:start}
+@media (max-width:820px){.playGrid{grid-template-columns:1fr}.pright{order:-1}}
+.pleft,.pright{display:flex;flex-direction:column;gap:10px}
+.pcaller{display:flex;align-items:center;gap:8px}.pcaller img{height:90px;cursor:pointer;filter:drop-shadow(2px 3px 0 #0007)}.pcaller .callTxt{flex:1}
+.pdrum{display:flex;align-items:center;gap:10px}.pdrum canvas{width:170px;height:170px}
+.play .board .bcell{font-size:15px}
+.pctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-weight:800}
+.pctl .btn{padding:.45em .8em}
+.psettings label{display:flex;justify-content:space-between;gap:8px;margin:6px 0;font-weight:800}
+.psettings input{width:55%!important;border:0!important;padding:0!important}
+.avatar-row{display:flex;gap:6px;overflow-x:auto;padding:4px}
+.avatar-row .avatar-pick{flex:0 0 78px}.avatar-row .avatar-pick img{height:62px}.avatar-row .avatar-pick span{font-size:12px}
+.pme{display:flex;align-items:center;gap:8px;font-weight:900}
+/* 1–6 ticket picker on solo /play: one row of big buttons + ⚙️ */
+.pctl.counts.six{display:grid;grid-template-columns:auto repeat(6,minmax(0,1fr)) auto;gap:6px;width:100%}
+.pctl.counts.six .btn{min-width:0;padding:.4em 0}
+.pctl.counts.six .optsBtn{padding:.2em .3em;min-width:46px}
+.playGrid > *{min-width:0}

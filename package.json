@@ -1,0 +1,22 @@
+{
+  "name": "seaside-90-ball-bingo",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Arcades on Acid: Seaside 90-Ball Bingo v1 \u2014 free play-money TV + phone bingo",
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test test/*.test.js",
+    "e2e": "node verify/e2e.mjs",
+    "stress": "node verify/stress.mjs"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.0",
+    "jsqr": "^1.4.0",
+    "pngjs": "^7.0.0"
+  }
+}

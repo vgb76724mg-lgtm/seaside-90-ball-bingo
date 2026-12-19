@@ -1,0 +1,197 @@
+// Arcades on Acid: Seaside 90-Ball Bingo v1 — Node + Express + ws. 100% free play-money fun points only.
+import express from "express";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { WebSocketServer } from "ws";
+import { qrSvgPath } from "../shared/qr.js";
+import { makeDraw, generateTickets, verifyClaim, ticketToGo, isValidCount, CALLS, BANTER, STAGES } from "../shared/bingo.js";
+import { AVATARS } from "../shared/avatars.js";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+export const SPEEDS = { slow: 7000, medium: 5000, brisk: 3500, manual: 0 };
+const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+const AVATAR_IDS = AVATARS.map(a => a.id);
+
+export function lanAddresses() {
+  const out = [];
+  for (const list of Object.values(os.networkInterfaces())) for (const a of list || []) if (a.family === "IPv4" && !a.internal) out.push(a.address);
+  return out;
+}
+
+export function createBingoServer() {
+  const app = express();
+  const rooms = new Map();
+  app.use("/shared", express.static(path.join(ROOT, "shared")));
+  app.use(express.static(path.join(ROOT, "public"), { extensions: ["html"] }));
+  app.get("/favicon.ico", (_q, res) => res.redirect(301, "/favicon.svg"));
+  app.get("/api/info", (_q, res) => res.json({ lan: lanAddresses() }));
+  app.get("/qr.svg", (req, res) => {
+    const text = String(req.query.text || "").slice(0, 200);
+    if (!text) return res.status(400).send("missing text");
+    const { size, d } = qrSvgPath(text);
+    res.type("image/svg+xml").set("Cache-Control", "no-store").send(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + size + " " + size + '" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path fill="#000" d="' + d + '"/></svg>');
+  });
+
+  const server = http.createServer(app);
+  const wss = new WebSocketServer({ server, path: "/ws" });
+
+  function newCode() {
+    let c;
+    do { c = Array.from({ length: 4 }, () => CODE_LETTERS[Math.floor(Math.random() * CODE_LETTERS.length)]).join(""); } while (rooms.has(c));
+    return c;
+  }
+  function freshGame(room) {
+    room.gameId = (room.gameId || 0) + 1; room.draw = makeDraw(); room.called = []; room.stage = 1; room.status = "waiting"; room.winners = []; room.pausedUntil = 0;
+    for (const p of room.players.values()) p.tickets = generateTickets(p.count);
+  }
+  function makeRoom() {
+    const room = { code: newCode(), hosts: new Set(), players: new Map(), speed: "slow", timer: null, caller: "old_bo", maxTickets: 6 };
+    freshGame(room); rooms.set(room.code, room); return room;
+  }
+  /** Between games = before the first ball, or after Full House while waiting for New Game. */
+  const betweenGames = room => room.called.length === 0 || room.status === "over";
+  /** Lowest "to go" across a player's tickets at the current stage (null once the game is over). */
+  function playerToGo(room, p) {
+    if (room.status === "over" || room.stage > 3) return null;
+    return Math.min(...p.tickets.map(t => ticketToGo(t, room.called, room.stage)));
+  }
+  function publicState(room) {
+    return {
+      t: "state", code: room.code, called: room.called, current: room.called.at(-1) ?? null,
+      stage: room.stage, stageName: STAGES[room.stage] || "Game over", status: room.status,
+      speed: room.speed, winners: room.winners, caller: room.caller, gameId: room.gameId,
+      maxTickets: room.maxTickets, canChangeTickets: betweenGames(room),
+      players: [...room.players.values()].map(p => ({ name: p.name, avatar: p.avatar, count: p.count, online: p.sockets.size > 0, togo: playerToGo(room, p) })),
+    };
+  }
+  const send = (ws, msg) => { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); };
+  function everyone(room) { const s = [...room.hosts]; for (const p of room.players.values()) s.push(...p.sockets); return s; }
+  function broadcast(room, msg) { const data = JSON.stringify(msg); for (const ws of everyone(room)) if (ws.readyState === 1) ws.send(data); }
+  function sendTickets(room, p) { for (const ws of p.sockets) send(ws, { t: "tickets", gameId: room.gameId, tickets: p.tickets, pid: p.pid, name: p.name, avatar: p.avatar, count: p.count }); }
+
+  function schedule(room) {
+    clearTimeout(room.timer); room.timer = null;
+    const ms = SPEEDS[room.speed];
+    if (room.status !== "playing" || !ms) return;
+    room.timer = setTimeout(() => nextBall(room), Math.max(ms, room.pausedUntil - Date.now()));
+  }
+  function nextBall(room) {
+    if (room.status !== "playing") return;
+    if (room.called.length >= 90) { room.status = "over"; broadcast(room, publicState(room)); return; }
+    const n = room.draw[room.called.length];
+    room.called.push(n);
+    broadcast(room, { t: "ball", n, count: room.called.length, call: CALLS[n] });
+    broadcast(room, publicState(room));
+    schedule(room);
+  }
+
+  wss.on("connection", (ws) => {
+    ws.isAlive = true;
+    ws.on("pong", () => { ws.isAlive = true; });
+    ws.on("message", (raw) => {
+      let m; try { m = JSON.parse(String(raw)); } catch { return; }
+      if (!m || typeof m.t !== "string") return;
+      if (m.t === "host") {
+        let room = m.room && rooms.get(String(m.room).toUpperCase());
+        if (!room) room = makeRoom();
+        room.hosts.add(ws); ws.room = room; ws.role = "host";
+        send(ws, { t: "hosted", code: room.code }); send(ws, publicState(room));
+        return;
+      }
+      if (m.t === "join") {
+        const room = rooms.get(String(m.room || "").toUpperCase());
+        if (!room) return send(ws, { t: "error", msg: "Room not found — scan the QR code on the TV again" });
+        // A missing count means the default (1). Anything sent must be a whole number 1–6, else the join is rejected.
+        if (m.count !== undefined && !isValidCount(m.count)) return send(ws, { t: "error", code: "bad_count", msg: "Pick between 1 and 6 tickets" });
+        const count = Math.min(isValidCount(m.count) ? m.count : 1, room.maxTickets);
+        const avatar = AVATAR_IDS.includes(m.avatar) ? m.avatar : AVATAR_IDS[room.players.size % AVATAR_IDS.length];
+        let p = m.pid && room.players.get(m.pid);
+        if (!p) {
+          const pid = Math.random().toString(36).slice(2, 10);
+          p = { pid, name: String(m.name || "Player").slice(0, 16) || "Player", avatar, count, tickets: generateTickets(count), sockets: new Set(), lastClaim: 0 };
+          room.players.set(pid, p);
+        } else { if (m.name) p.name = String(m.name).slice(0, 16); if (AVATAR_IDS.includes(m.avatar)) p.avatar = m.avatar; }
+        p.sockets.add(ws); ws.room = room; ws.role = "player"; ws.player = p;
+        sendTickets(room, p); send(ws, publicState(room)); broadcast(room, publicState(room));
+        return;
+      }
+      const room = ws.room; if (!room) return;
+      if (ws.role === "player") {
+        const p = ws.player;
+        if (m.t === "tickets") {
+          if (!isValidCount(m.count)) { send(ws, { t: "count_result", ok: false, code: "bad_count", count: p.count, msg: "Pick between 1 and 6 tickets" }); return; }
+          if (!betweenGames(room)) { send(ws, { t: "count_result", ok: false, code: "mid_game", count: p.count, msg: "Eyes down! You can change your tickets for the next game 🎟" }); return; }
+          if (m.count > room.maxTickets) { send(ws, { t: "count_result", ok: false, code: "over_max", count: p.count, max: room.maxTickets, msg: "The host allows up to " + room.maxTickets + " ticket" + (room.maxTickets === 1 ? "" : "s") + " each" }); return; }
+          p.count = m.count; p.tickets = generateTickets(p.count);
+          sendTickets(room, p); broadcast(room, publicState(room));
+          send(ws, { t: "count_result", ok: true, count: p.count, nextGame: room.status === "over" });
+        } else if (m.t === "avatar" && AVATAR_IDS.includes(m.avatar)) {
+          p.avatar = m.avatar; sendTickets(room, p); broadcast(room, publicState(room));
+        } else if (m.t === "claim") {
+          if (room.status !== "playing") return;
+          const spam = Date.now() - p.lastClaim < 1500; // rapid re-claims: still judged, but don't spam the TV
+          p.lastClaim = Date.now();
+          // A claim made for an earlier prize (e.g. a second player shouting just after someone won 1 Line)
+          // must never be judged against the next prize.
+          if (m.stage !== undefined && Number(m.stage) !== room.stage) {
+            send(ws, { t: "claim_result", ok: false, stale: true, msg: BANTER.bogus });
+            return;
+          }
+          for (const h of room.hosts) send(h, { t: "checking", name: p.name, line: BANTER.checking });
+          const res = verifyClaim(p.tickets, room.called, room.stage);
+          if (res.ok) {
+            const stage = room.stage;
+            room.winners.push({ name: p.name, avatar: p.avatar, stage, stageName: STAGES[stage], ball: room.called.length });
+            broadcast(room, { t: "win", pid: p.pid, name: p.name, avatar: p.avatar, stage, stageName: STAGES[stage], ticketIndex: res.ticketIndex, line: BANTER["win" + stage] });
+            if (stage >= 3) { room.status = "over"; room.stage = 4; clearTimeout(room.timer); }
+            else { room.stage++; room.pausedUntil = Date.now() + 6000; schedule(room); }
+            broadcast(room, publicState(room));
+          } else {
+            send(ws, { t: "claim_result", ok: false, msg: BANTER.bogus });
+            if (!spam) for (const h of room.hosts) send(h, { t: "bogus", name: p.name, line: BANTER.bogus });
+          }
+        }
+        return;
+      }
+      if (ws.role === "host") {
+        if (m.t === "start") {
+          if (room.status === "waiting") { room.status = "playing"; broadcast(room, { t: "eyesdown", line: BANTER.eyesDown }); broadcast(room, publicState(room)); room.pausedUntil = Date.now() + 3500; schedule(room); }
+        } else if (m.t === "next") { if (room.status === "waiting") room.status = "playing"; clearTimeout(room.timer); nextBall(room); }
+        else if (m.t === "speed" && SPEEDS[m.speed] !== undefined) { room.speed = m.speed; schedule(room); broadcast(room, publicState(room)); }
+        else if (m.t === "caller" && AVATAR_IDS.includes(m.caller)) { room.caller = m.caller; broadcast(room, publicState(room)); }
+        else if (m.t === "maxtickets") {
+          if (!isValidCount(m.max)) return;
+          room.maxTickets = m.max;
+          // Only trim players while they can still change tickets; mid-game nobody's tickets change.
+          if (betweenGames(room)) for (const p of room.players.values()) if (p.count > m.max) { p.count = m.max; p.tickets = generateTickets(p.count); sendTickets(room, p); }
+          broadcast(room, publicState(room));
+        }
+        else if (m.t === "newgame") { clearTimeout(room.timer); for (const p of room.players.values()) if (p.count > room.maxTickets) p.count = room.maxTickets; freshGame(room); for (const p of room.players.values()) sendTickets(room, p); broadcast(room, publicState(room)); }
+      }
+    });
+    ws.on("close", () => {
+      const room = ws.room; if (!room) return;
+      if (ws.role === "host") room.hosts.delete(ws);
+      if (ws.role === "player") { ws.player.sockets.delete(ws); broadcast(room, publicState(room)); }
+    });
+  });
+  const hb = setInterval(() => { for (const ws of wss.clients) { if (!ws.isAlive) { ws.terminate(); continue; } ws.isAlive = false; ws.ping(); } }, 30000);
+  server.on("close", () => { clearInterval(hb); for (const r of rooms.values()) clearTimeout(r.timer); });
+  return { app, server, wss, rooms };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const port = Number(process.env.PORT || 8090);
+  const { server } = createBingoServer();
+  server.listen(port, "0.0.0.0", () => {
+    console.log("Seaside 90-Ball Bingo is running (free play-money fun points only):");
+    console.log("  TV / host:  http://localhost:" + port + "/tv");
+    console.log("  Solo play:  http://localhost:" + port + "/play");
+    for (const ip of lanAddresses()) console.log("  On your Wi-Fi: http://" + ip + ":" + port + "/tv");
+  });
+  const stop = () => { server.close(); process.exit(0); };
+  process.on("SIGINT", stop); process.on("SIGTERM", stop);
+}

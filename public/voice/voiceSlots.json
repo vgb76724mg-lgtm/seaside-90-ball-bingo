@@ -1,0 +1,4 @@
+{
+  "_readme": "Drop MP3s into public/voice/ and map them here, e.g. \"11\": \"/voice/legs_eleven.mp3\". Keys: 1-90, eyesDown, win1, win2, win3, bogus, checking. Empty = built-in synth caller voice.",
+  "slots": {}
+}

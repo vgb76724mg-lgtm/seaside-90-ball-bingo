@@ -1,0 +1,119 @@
+import { TicketView } from "/js/ticket-view.js";
+import { ballColour } from "/js/drum.js";
+import * as A from "/js/audio.js";
+import { winOverlay, toast, hintOnce, winnerBanner } from "/js/fx.js";
+import { AVATARS, avatarById } from "/shared/avatars.js";
+import { STAGES } from "/shared/bingo.js";
+import { setupOptionsMenu, paintCounts } from "/js/options.js";
+
+const $ = id => document.getElementById(id);
+const qs = new URLSearchParams(location.search);
+let room = (qs.get("room") || "").toUpperCase();
+const store = JSON.parse(localStorage.getItem("bingo90.me") || "{}");
+let me = { name: store.name || "", avatar: store.avatar || AVATARS[Math.floor(Math.random() * AVATARS.length)].id, count: store.count || 1, auto: store.auto ?? false };
+let pid = room ? localStorage.getItem("bingo90.pid." + room) : null;
+let ws = null, state = null, joined = false, gameId = null;
+A.settings.voice = 0; // the TV does the talking; phones do dabs + fanfare
+let opts = null, maxTickets = 6;
+
+const tv = new TicketView($("tickets"), { onDab: () => { A.unlock(); A.dab(); } });
+tv.onUndab = () => A.erase();
+function saveMe() { localStorage.setItem("bingo90.me", JSON.stringify(me)); }
+
+// ---- join screen
+if (!room) $("codeBox").hidden = false;
+$("nameIn").value = me.name;
+function selNames() { document.querySelectorAll(".nm").forEach(b => b.classList.toggle("sel", b.dataset.n === me.name)); }
+document.querySelectorAll(".nm").forEach(b => b.onclick = () => { me.name = b.dataset.n; $("nameIn").value = me.name; selNames(); });
+$("nameIn").oninput = () => { me.name = $("nameIn").value.trim(); selNames(); };
+const ap = $("avatarPick");
+for (const a of AVATARS) { const b = document.createElement("button"); b.className = "avatar-pick"; b.dataset.id = a.id; b.innerHTML = '<img alt="" src="' + a.img + '"><span>' + a.name + "</span>"; b.onclick = () => { me.avatar = a.id; selAv(); }; ap.appendChild(b); }
+function selAv() { ap.querySelectorAll(".avatar-pick").forEach(b => b.classList.toggle("sel", b.dataset.id === me.avatar)); }
+function selCnt() { paintCounts(me.count, maxTickets); }
+document.querySelectorAll(".cnt").forEach(b => b.onclick = () => { me.count = +b.dataset.c; selCnt(); });
+document.querySelectorAll(".cnt2").forEach(b => b.onclick = () => {
+  const c = +b.dataset.c;
+  if (state && state.canChangeTickets === false) { toast("Eyes down! You can change your tickets for the next game 🎟", 2600); return; }
+  if (c > maxTickets) { toast("The host allows up to " + maxTickets + " ticket" + (maxTickets === 1 ? "" : "s") + " each", 2400); return; }
+  send({ t: "tickets", count: c });
+});
+selNames(); selAv(); selCnt();
+$("joinBtn").onclick = () => {
+  A.unlock();
+  if (!room) { room = $("codeIn").value.trim().toUpperCase(); if (room.length !== 4) { $("err").textContent = "Type the 4 letters shown on the TV"; return; } pid = localStorage.getItem("bingo90.pid." + room); }
+  if (!me.name) me.name = avatarById(me.avatar).name;
+  saveMe(); connect();
+};
+
+function connect() {
+  ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
+  ws.onopen = () => ws.send(JSON.stringify({ t: "join", room, name: me.name, avatar: me.avatar, count: me.count, pid }));
+  ws.onmessage = e => handle(JSON.parse(e.data));
+  ws.onclose = () => { if (joined) setTimeout(connect, 1500); };
+}
+const send = m => ws && ws.readyState === 1 && ws.send(JSON.stringify(m));
+
+function showGame() {
+  if (joined) return; joined = true;
+  $("joinScreen").hidden = true; $("gameScreen").hidden = false;
+  try { navigator.wakeLock && navigator.wakeLock.request("screen").catch(() => {}); } catch {}
+  hintOnce("dab", "Tap a number to dab it — tap again to undo");
+}
+function paintMe() { const a = avatarById(me.avatar); $("me").querySelector("img").src = a.img; $("me").lastChild.textContent = me.name; }
+function renderStages(stage, status) {
+  const el = $("stages"); el.innerHTML = "";
+  [1, 2, 3].forEach((s, i) => {
+    if (i) { const a = document.createElement("span"); a.className = "arrow"; a.textContent = "→"; el.appendChild(a); }
+    const d = document.createElement("span"); d.className = "stage" + (s < stage || status === "over" ? " done" : s === stage ? " now" : ""); d.textContent = STAGES[s]; el.appendChild(d);
+  });
+}
+function setBall(n, pop) { const c = $("cur"); c.textContent = n ?? "–"; c.style.setProperty("--c", n ? ballColour(n) : "#ffd23f"); if (pop) { c.classList.remove("pop"); void c.offsetWidth; c.classList.add("pop"); } }
+function updateClaim() { $("claim").classList.toggle("ready", !!state && state.status === "playing" && tv.canClaim(state.stage)); }
+
+function handle(m) {
+  if (m.t === "error") { $("err").textContent = m.msg; joined = false; $("joinScreen").hidden = false; $("gameScreen").hidden = true; if (!qs.get("room")) { room = ""; } return; }
+  if (m.t === "tickets") {
+    if (m.gameId != null && m.gameId !== gameId) { if (gameId != null) tv.clearDabs(); gameId = m.gameId; }
+    pid = m.pid; localStorage.setItem("bingo90.pid." + room, pid);
+    me.name = m.name; me.avatar = m.avatar; me.count = m.count; saveMe(); selCnt(); paintMe();
+    tv.setTickets(m.tickets); showGame(); updateClaim();
+  } else if (m.t === "state") {
+    if (m.gameId != null && m.gameId !== gameId) { if (gameId != null) tv.clearDabs(); gameId = m.gameId; }
+    state = m; tv.stage = m.stage; tv.setCalled(m.called); renderStages(m.stage, m.status);
+    maxTickets = m.maxTickets || 6; selCnt();
+    $("changeT").classList.toggle("locked", m.canChangeTickets === false);
+    $("changeLbl").textContent = m.canChangeTickets === false ? "🎟 My tickets (change for the next game):" : "🎟 My tickets (change between games):";
+    setBall(m.current); $("callerImg").src = avatarById(m.caller).img;
+    updateClaim();
+  } else if (m.t === "ball") { setBall(m.n, true); $("callTxt").textContent = m.call; if (navigator.vibrate) try { navigator.vibrate(60); } catch {} }
+  else if (m.t === "eyesdown") { $("callTxt").textContent = m.line; }
+  else if (m.t === "count_result") { if (!m.ok) { toast(m.msg, 2800); selCnt(); } else if (m.nextGame) toast("Fresh tickets for the next game ✔", 1800); }
+  else if (m.t === "claim_result" && !m.ok) { A.buzz(); toast(m.msg, 3000); }
+  else if (m.t === "win") {
+    A.fanfare(m.stage);
+    const mine = m.pid === pid;
+    winnerBanner(m.stage, mine ? "Well done " + m.name + "!" : m.name);
+    if (mine) tv.flashWin(m.ticketIndex ?? 0, m.stage);
+    winOverlay({ title: mine ? "YOU WIN! " + m.stageName : "BINGO! " + m.stageName, sub: (mine ? "Well done " + m.name + "!" : m.name + " wins " + m.stageName) + " 🎉", avatarImg: avatarById(m.avatar).img, ms: 4500 });
+  }
+}
+$("auto").onclick = () => { me.auto = !me.auto; saveMe(); paintAuto(); tv.setAuto(me.auto); };
+function paintAuto() { $("auto").textContent = "Auto-Dab: " + (me.auto ? "ON" : "OFF"); $("auto").classList.toggle("on", me.auto); }
+paintAuto(); tv.autoDab = me.auto;
+function applyOpts(o) {
+  opts = o;
+  tv.setOptions({ autoSort: o.autoSort, togo: o.togo, big: o.big, lastCalled: o.lastCalled });
+  flashAuto();
+}
+function flashAuto() {
+  // "Flash Auto-Dab when the tickets are full": every called number on your tickets is dabbed -> the button glows.
+  $("auto").classList.toggle("flashFull", !!(opts && opts.flashAuto && state && state.called.length && tv.allDabbed()));
+}
+tv.onChange = () => flashAuto();
+const optionsMenu = setupOptionsMenu($("optsBtn"), "bingo90.opts", applyOpts);
+{ const ct = $("changeT"); ct.hidden = false; optionsMenu.menu.querySelector(".optsClose").before(ct); }
+$("undo").onclick = () => { A.unlock(); if (!tv.undoLast()) toast("Nothing to undo yet", 1200); };
+$("claim").onclick = () => { A.unlock(); send({ t: "claim", stage: state ? state.stage : undefined }); toast("Claim sent — the caller's checking…", 1500); };
+window.__bingoPhone = { tv, get state() { return state; }, get pid() { return pid; } };
+// Rejoin automatically if this phone already has a seat in this room
+if (room && pid) connect();

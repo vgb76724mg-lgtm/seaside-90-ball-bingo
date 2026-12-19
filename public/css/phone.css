@@ -1,0 +1,27 @@
+body.phone{font-size:18px;padding:12px 10px 120px;max-width:900px;margin:auto}
+.screen{display:flex;flex-direction:column;gap:12px}
+.screen[hidden]{display:none}
+.brand.mid{font-size:clamp(28px,8vw,48px);text-align:center}
+.phone h2{margin:8px 0 0;font-size:24px}
+.phone input{font-size:26px;padding:12px;border-radius:14px;border:3px solid var(--sun);width:100%;text-transform:none}
+#codeIn{text-transform:uppercase;font-size:44px;letter-spacing:.3em;text-align:center;font-weight:900}
+.names,.counts{display:flex;flex-wrap:wrap;gap:10px}
+.names .btn,.counts .btn{font-size:24px;padding:.6em .9em;flex:1}
+.joinBtn{font-size:30px;padding:.8em;margin-top:8px}
+.err{color:#ffb4b4;font-weight:800;font-size:20px}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.bar .badge{font-size:22px}
+.callerMini{display:flex;align-items:flex-end;gap:6px}
+.callerMini img{height:76px;filter:drop-shadow(2px 3px 0 #0007)}
+.cur{width:96px;height:96px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 0,#fff 45%,var(--c,#ffd23f) 46%,#333 100%);color:#000;font-weight:900;font-size:50px;display:flex;align-items:center;justify-content:center;border:6px solid var(--c,#ffd23f)}
+.cur.pop{animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
+.callTxt{background:#fff;color:#111;border-radius:14px;padding:8px 12px;font-weight:900;font-size:22px;text-align:center}
+.phone .stages{justify-content:center;font-size:17px;flex-wrap:wrap}
+.changeT{font-size:16px;color:#cfe;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.changeT .btn{padding:.3em .8em}
+.dock{position:fixed;left:0;right:0;bottom:0;display:flex;gap:10px;padding:10px 10px calc(10px + env(safe-area-inset-bottom));background:#0b1f3af2;border-top:3px solid var(--sun);z-index:40;max-width:900px;margin:auto}
+.dock .auto{flex:1;font-size:21px;background:#455;color:#fff}
+.dock .auto.on{background:#2ecc71;color:#012}
+.dock .claim{flex:1.5;font-size:30px;padding:.55em}
+.dock .claim.ready{animation:glowSun .8s infinite alternate}
+@keyframes glowSun{from{box-shadow:0 0 0 3px var(--sun),0 5px 0 #0006}to{box-shadow:0 0 0 9px var(--sun),0 0 30px var(--sun)}}

@@ -1,0 +1,122 @@
+import { Drum, ballColour } from "/js/drum.js";
+import { buildBoard, paintBoard } from "/js/board.js";
+import * as A from "/js/audio.js";
+import { winOverlay, toast, hintOnce, winnerBanner } from "/js/fx.js";
+import { AVATARS, avatarById } from "/shared/avatars.js";
+import { STAGES, BANTER } from "/shared/bingo.js";
+
+const $ = id => document.getElementById(id);
+const drum = new Drum($("drum"));
+buildBoard($("board"));
+let state = null, ws = null, code = sessionStorage.getItem("bingo90.room") || new URLSearchParams(location.search).get("room") || "";
+let ballsSinceCaller = 0, base = location.origin;
+
+async function resolveBase() {
+  try {
+    const info = await (await fetch("/api/info")).json();
+    if (/^(localhost|127\.|\[::1\])/.test(location.hostname) && info.lan && info.lan.length) base = location.protocol + "//" + info.lan[0] + (location.port ? ":" + location.port : "");
+  } catch {}
+}
+function joinUrl() { return base + "/ticket?room=" + code; }
+function paintQR() {
+  if (!code) return;
+  $("code").textContent = code;
+  $("qr").src = "/qr.svg?text=" + encodeURIComponent(joinUrl());
+  $("url").textContent = joinUrl();
+}
+function connect() {
+  ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
+  ws.onopen = () => ws.send(JSON.stringify({ t: "host", room: code }));
+  ws.onmessage = e => handle(JSON.parse(e.data));
+  ws.onclose = () => setTimeout(connect, 1500);
+}
+const send = m => ws && ws.readyState === 1 && ws.send(JSON.stringify(m));
+
+function setCaller(id) {
+  const a = avatarById(id);
+  $("callerImg").src = a.img; $("callerName").textContent = a.name;
+  document.querySelectorAll("#callerPick .avatar-pick").forEach(b => b.classList.toggle("sel", b.dataset.id === a.id));
+}
+function talk(text, slot) {
+  $("bubble").textContent = text;
+  const c = $("caller"); c.classList.remove("talk"); void c.offsetWidth; c.classList.add("talk");
+  A.speak(text, slot);
+}
+function renderStages(stage, status) {
+  const el = $("stages"); el.innerHTML = "";
+  [1, 2, 3].forEach((s, i) => {
+    if (i) { const a = document.createElement("span"); a.className = "arrow"; a.textContent = "→"; el.appendChild(a); }
+    const d = document.createElement("span"); d.className = "stage" + (s < stage || status === "over" ? " done" : s === stage ? " now" : ""); d.textContent = STAGES[s]; el.appendChild(d);
+  });
+}
+function renderPlayers(players) {
+  const el = $("players"); el.innerHTML = "";
+  if (!players.length) { el.textContent = "Waiting for players to scan in…"; return; }
+  for (const p of players) {
+    const a = avatarById(p.avatar), b = document.createElement("span");
+    b.className = "badge" + (p.online ? "" : " off"); b.innerHTML = '<img alt="" src="' + a.img + '"><span></span>';
+    b.lastChild.textContent = p.name + " ×" + (p.count || 1); b.title = (p.count || 1) + " ticket" + (p.count === 1 ? "" : "s"); el.appendChild(b);
+  }
+}
+function renderOneToGo(m) {
+  const el = $("oneToGo");
+  const names = m.status === "playing" && m.called.length ? m.players.filter(p => p.togo === 1).map(p => p.name) : [];
+  el.hidden = !names.length;
+  el.textContent = names.length ? "🔥 " + names.join(" & ") + (names.length > 1 ? " are" : " is") + " 1 to go!" : "";
+}
+document.querySelectorAll("#maxPick .mx").forEach(b => b.onclick = () => send({ t: "maxtickets", max: +b.dataset.m }));
+function showBall(n) {
+  const b = $("bigball"); b.textContent = n ?? "–"; b.style.setProperty("--c", n ? ballColour(n) : "#ffd23f");
+  b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop");
+}
+function handle(m) {
+  if (m.t === "hosted") { code = m.code; sessionStorage.setItem("bingo90.room", code); paintQR(); }
+  else if (m.t === "state") {
+    const first = !state; state = m;
+    renderStages(m.stage, m.status); renderPlayers(m.players); paintBoard($("board"), m.called); renderOneToGo(m);
+    document.querySelectorAll("#maxPick .mx").forEach(b => b.classList.toggle("sel", +b.dataset.m === (m.maxTickets || 6)));
+    $("count").textContent = m.called.length + " / 90 called";
+    if (first) { showBall(m.current); drum.setCalled(m.called); }
+    document.querySelectorAll(".spd").forEach(b => b.classList.toggle("sel", b.dataset.speed === m.speed));
+    setCaller(m.caller);
+    $("start").disabled = m.status !== "waiting";
+    const rec = $("recent"); rec.innerHTML = "";
+    m.called.slice(-6, -1).reverse().forEach(n => { const s = document.createElement("span"); s.textContent = n; s.style.setProperty("--c", ballColour(n)); rec.appendChild(s); });
+    if (m.status === "waiting" && !m.called.length) { drum.setCalled([]); showBall(null); }
+  }
+  else if (m.t === "eyesdown") { A.gong(); talk(m.line + " " + BANTER.line1, "eyesDown"); drum.kick(); }
+  else if (m.t === "ball") {
+    drum.kick(); A.tick();
+    setTimeout(() => {
+      drum.setCalled(state ? [...state.called] : [m.n]); showBall(m.n); A.chime();
+      setTimeout(() => talk(m.call, String(m.n)), 450);
+      if ($("rotate").checked && ++ballsSinceCaller >= 10) { ballsSinceCaller = 0; const i = AVATARS.findIndex(a => a.id === (state && state.caller)); send({ t: "caller", caller: AVATARS[(i + 1) % AVATARS.length].id }); }
+    }, 700);
+  }
+  else if (m.t === "checking") { talk(m.name + " says BINGO! " + m.line, "checking"); }
+  else if (m.t === "bogus") { A.buzz(); talk("Sorry " + m.name + ". " + m.line, "bogus"); }
+  else if (m.t === "win") {
+    A.fanfare(m.stage);
+    talk(m.line + " " + m.name + " wins " + m.stageName + "!" + (m.stage === 1 ? " " + BANTER.line2 : m.stage === 2 ? " " + BANTER.full : ""), "win" + m.stage);
+    winnerBanner(m.stage, m.name + " wins " + m.stageName + "!");
+    winOverlay({ title: m.stage === 3 ? "FULL HOUSE!" : "BINGO! " + m.stageName, sub: m.name + " wins " + m.stageName + "! 🎉 (fun points only)", avatarImg: avatarById(m.avatar).img });
+  }
+}
+
+// controls
+$("start").onclick = () => { A.unlock(); send({ t: "start" }); };
+$("next").onclick = () => { A.unlock(); send({ t: "next" }); };
+document.querySelectorAll(".spd").forEach(b => b.onclick = () => send({ t: "speed", speed: b.dataset.speed }));
+$("newgame").onclick = () => { if (confirm("Start a brand new game? Everyone gets fresh tickets.")) send({ t: "newgame" }); };
+$("caller").onclick = () => { const i = AVATARS.findIndex(a => a.id === (state && state.caller)); send({ t: "caller", caller: AVATARS[(i + 1) % AVATARS.length].id }); };
+$("settingsBtn").onclick = () => $("drawer").classList.add("open");
+$("closeDrawer").onclick = () => $("drawer").classList.remove("open");
+document.querySelectorAll("[data-vol]").forEach(inp => { inp.value = Math.round(A.settings[inp.dataset.vol] * 100); inp.oninput = () => { A.settings[inp.dataset.vol] = inp.value / 100; A.saveSettings(); }; });
+$("musicToggle").onclick = () => { if (A.musicPlaying()) A.stopMusic(); else A.startMusic(); $("musicToggle").textContent = "Music: " + (A.musicPlaying() ? "on" : "off"); };
+const pick = $("callerPick");
+for (const a of AVATARS) { const b = document.createElement("button"); b.className = "avatar-pick"; b.dataset.id = a.id; b.innerHTML = '<img alt="" src="' + a.img + '"><span>' + a.name + "</span>"; b.onclick = () => send({ t: "caller", caller: a.id }); pick.appendChild(b); }
+A.loadVoiceSlots().then(s => { $("slots").value = JSON.stringify(s, null, 1); });
+$("saveSlots").onclick = () => { try { A.setVoiceSlots(JSON.parse($("slots").value || "{}")); toast("Voice slots saved ✔"); } catch { toast("That isn't valid JSON — check the commas and quotes"); } };
+$("openHall").onclick = () => { A.unlock(); A.startMusic(); $("musicToggle").textContent = "Music: on"; $("opener").remove(); talk("Welcome to the seaside bingo hall! Scan the QR code to grab your ticket.", "welcome"); hintOnce("tvcaller", "Tip: tap the caller to swap who's calling"); };
+window.__bingoTV = { get state() { return state; }, get code() { return code; }, joinUrl };
+resolveBase().then(() => { paintQR(); connect(); });
