@@ -31,7 +31,7 @@ $("nameIn").oninput = () => { me.name = $("nameIn").value.trim(); selNames(); };
 const ap = $("avatarPick");
 if (ap) { for (const a of AVATARS) { const b = document.createElement("button"); b.className = "avatar-pick"; b.dataset.id = a.id; b.innerHTML = '<img alt="" src="' + a.img + '"><span>' + a.name + "</span>"; b.onclick = () => { me.avatar = a.id; selAv(); }; ap.appendChild(b); } }
 function selAv() { if (!ap) return; ap.querySelectorAll(".avatar-pick").forEach(b => b.classList.toggle("sel", b.dataset.id === me.avatar)); }
-function selCnt() { paintCounts(me.count, maxTickets); }
+function selCnt() { paintCounts(me.count, maxTickets); document.querySelectorAll(".tkN").forEach(b => { b.classList.toggle("sel", +b.dataset.c === me.count); b.disabled = +b.dataset.c > maxTickets; }); }
 document.querySelectorAll(".cnt").forEach(b => b.onclick = () => { me.count = +b.dataset.c; selCnt(); });
 document.querySelectorAll(".cnt2").forEach(b => b.onclick = () => {
   const c = +b.dataset.c;
@@ -39,6 +39,7 @@ document.querySelectorAll(".cnt2").forEach(b => b.onclick = () => {
   if (c > maxTickets) { toast("The host allows up to " + maxTickets + " ticket" + (maxTickets === 1 ? "" : "s") + " each", 2400); return; }
   send({ t: "tickets", count: c });
 });
+$("tkPick").addEventListener("click", e => { const b = e.target.closest(".tkN"); if (!b) return; A.unlock(); const c = +b.dataset.c; if (c === me.count) return; if (state && state.canChangeTickets === false) { toast("Eyes down! You can change your tickets for the next game 🎟", 2600); return; } if (c > maxTickets) { toast("The host allows up to " + maxTickets + " ticket" + (maxTickets === 1 ? "" : "s") + " each", 2400); return; } send({ t: "tickets", count: c }); });
 selNames(); selAv(); selCnt();
 $("joinBtn").onclick = () => {
   A.unlock();
@@ -79,12 +80,13 @@ function handle(m) {
     if (m.gameId != null && m.gameId !== gameId) { if (gameId != null) tv.clearDabs(); gameId = m.gameId; }
     pid = m.pid; localStorage.setItem("bingo90.pid." + room, pid);
     me.name = m.name; me.avatar = m.avatar; me.count = m.count; saveMe(); selCnt(); paintMe();
-    tv.setTickets(m.tickets); showGame(); updateClaim();
+    tv.setTickets(m.tickets); showGame(); updateClaim(); document.body.classList.toggle("manyTk", m.tickets.length >= 2);
   } else if (m.t === "state") {
     if (m.gameId != null && m.gameId !== gameId) { if (gameId != null) tv.clearDabs(); gameId = m.gameId; }
     state = m; tv.stage = m.stage; tv.setCalled(m.called); renderStages(m.stage, m.status);
     maxTickets = m.maxTickets || 6; selCnt();
     $("changeT").classList.toggle("locked", m.canChangeTickets === false);
+    $("tkPick").hidden = m.canChangeTickets === false; // OLL-347: picker only before Eyes Down / between games
     $("changeLbl").textContent = m.canChangeTickets === false ? "🎟 My tickets (change for the next game):" : "🎟 My tickets (change between games):";
     setBall(m.current); $("callerImg").src = avatarById(m.caller).img;
     paintWaiting();

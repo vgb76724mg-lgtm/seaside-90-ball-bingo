@@ -176,3 +176,22 @@ body.play{padding-bottom:calc(130px + env(safe-area-inset-bottom))}
 .invite-hint[data-place="below"]::before{top:-8px}
 .invite-hint[data-place="above"]::before{bottom:-8px;transform:translateX(-50%) rotate(225deg)}
 @media (prefers-reduced-motion:reduce){.invite-hint{transition:none}}
+
+/* OLL-347: compact Tickets 1-6 picker on the /ticket game screen (before Eyes Down / between games) */
+.tkPick{display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:nowrap;margin:0}
+.tkPick[hidden]{display:none}
+.tkPick .tkLbl{font-weight:900;color:#cfe;font-size:15px;white-space:nowrap;margin-right:2px}
+.tkPick .tkN{min-width:40px;min-height:36px;padding:3px 8px;font-size:18px;font-weight:900;border-radius:10px}
+.tkPick .tkN.sel{background:var(--sun,#ffd23f);color:#1b1206;outline:3px solid #fff}
+.tkPick .tkN:disabled{opacity:.4}
+/* OLL-347: 1 Line -> 2 Lines -> Full House stays on ONE compact row */
+.phone .stages{flex-wrap:nowrap;white-space:nowrap}
+@media (max-width:400px), (max-height:700px){
+  body.phone #gameScreen{gap:5px}
+  body.phone .stages{gap:.3em;font-size:14px}
+  body.phone .stages .stage{padding:.12em .55em;border-width:2px}
+  body.phone .callTxt{font-size:18px;padding:5px 10px}
+  body.phone .prevCalls{padding:4px 6px 4px;margin:0 0 4px}
+  body.phone .pcNums{min-height:28px}
+  body.phone .tkPick .tkN{min-width:38px;min-height:32px;font-size:17px}
+}
