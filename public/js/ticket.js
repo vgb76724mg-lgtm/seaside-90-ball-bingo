@@ -18,7 +18,7 @@ let ws = null, state = null, joined = false, gameId = null;
 A.settings.voice = 0; // the TV does the talking; phones do dabs + fanfare
 let opts = null, maxTickets = 6;
 
-const tv = new TicketView($("tickets"), { onDab: () => { A.unlock(); A.dab(); aoa.playCoinClink(2); } });
+const tv = new TicketView($("tickets"), { onDab: () => { A.unlock(); A.dab(); aoa.playBrightClink(); } });
 tv.onUndab = () => A.erase();
 function saveMe() { localStorage.setItem("bingo90.me", JSON.stringify(me)); }
 
@@ -39,7 +39,7 @@ document.querySelectorAll(".cnt2").forEach(b => b.onclick = () => {
   if (c > maxTickets) { toast("The host allows up to " + maxTickets + " ticket" + (maxTickets === 1 ? "" : "s") + " each", 2400); return; }
   send({ t: "tickets", count: c });
 });
-$("tkPick").addEventListener("click", e => { const b = e.target.closest(".tkN"); if (!b) return; A.unlock(); const c = +b.dataset.c; if (c === me.count) return; if (state && state.canChangeTickets === false) { toast("Eyes down! You can change your tickets for the next game 🎟", 2600); return; } if (c > maxTickets) { toast("The host allows up to " + maxTickets + " ticket" + (maxTickets === 1 ? "" : "s") + " each", 2400); return; } send({ t: "tickets", count: c }); });
+$("tkPick").addEventListener("click", e => { const b = e.target.closest(".tkN"); if (!b) return; A.unlock(); aoa.playBrightClink(); const c = +b.dataset.c; if (c === me.count) return; if (state && state.canChangeTickets === false) { toast("Eyes down! You can change your tickets for the next game 🎟", 2600); return; } if (c > maxTickets) { toast("The host allows up to " + maxTickets + " ticket" + (maxTickets === 1 ? "" : "s") + " each", 2400); return; } send({ t: "tickets", count: c }); });
 selNames(); selAv(); selCnt();
 $("joinBtn").onclick = () => {
   A.unlock();
@@ -98,8 +98,7 @@ function handle(m) {
   else if (m.t === "claim_result" && !m.ok) { A.buzz(); toast(m.msg, 3000); }
   else if (m.t === "freshstart") { toast("📲 " + m.name + " joined — fresh game, new tickets for everyone!", 3200); }
   else if (m.t === "win") {
-    A.fanfare(m.stage); if (m.stage >= 3) { aoa.playCashDrawer(); aoa.playCoinTrough(12); } else aoa.playCoinClink(3);
-    if (m.stage >= 2) aoa.playCoinCascade(m.stage >= 3); else aoa.playCoinClink(3);
+    A.fanfare(m.stage); aoa.playTillKaChing(m.stage >= 3 ? 6 : m.stage >= 2 ? 5 : 4);
     const mine = m.pid === pid;
     winnerBanner(m.stage, mine ? "Well done " + m.name + "!" : m.name);
     if (mine) tv.flashWin(m.ticketIndex ?? 0, m.stage);

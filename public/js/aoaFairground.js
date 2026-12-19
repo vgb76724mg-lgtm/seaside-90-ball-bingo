@@ -21,7 +21,7 @@ export function createAoaAudio(opts = {}) {
   const log = [];
   let ctx = null, sfxBus = null, fairBus = null, bed = null, unlocked = false, wanted = false, hidden = false;
   let glassTimer = null, glassEnabled = !!opts.glassCollector;
-  const stats = { tokenDrop: 0, coinClink: 0, coinCascade: 0, cashDrawer: 0, coinTrough: 0, roundSweep: 0, glassCollector: 0, bedStarts: 0 };
+  const stats = { tokenDrop: 0, coinClink: 0, coinCascade: 0, cashDrawer: 0, coinTrough: 0, brightClink: 0, tillKaChing: 0, roundSweep: 0, glassCollector: 0, bedStarts: 0 };
 
   const muted = () => { try { return opts.isMuted ? !!opts.isMuted() : false; } catch { return false; } };
   const vol = () => { try { const v = opts.getVolume ? Number(opts.getVolume()) : 1; return isFinite(v) ? Math.max(0, Math.min(1, v)) : 1; } catch { return 1; } };
@@ -152,6 +152,44 @@ export function createAoaAudio(opts = {}) {
           // Occasional double-bounce off the pile
           if (i > 2 && i % 3 === 0) brass(t + 0.032, 0.055, p * 1.12, sfxBus);
           t += gap;
+        }
+      } catch { /* */ }
+    },
+    /** OLL-348: bright metallic dual-tone coin/token clink (~1800Hz + ~2700Hz, short decay) for dabs & ticket picks. */
+    playBrightClink() {
+      note("brightClink");
+      const c = ready(); if (!c) return;
+      try {
+        const j = jit(0.04);
+        click(0.006, 0.07, 0, 5200, sfxBus, 2.5);
+        partial(1800 * j, 0.16, 0.14, 0, "sine", sfxBus);
+        partial(2700 * j, 0.11, 0.09, 0, "sine", sfxBus);
+        partial(1800 * j * 2.41, 0.06, 0.03, 0, "sine", sfxBus);
+      } catch { /* */ }
+    },
+    /** OLL-348: cash-till "ka-ching!" (drawer-slide click + ~2200Hz brass bell + overtone shimmer) then 4-6 quick falling coin clinks, for wins. */
+    playTillKaChing(coins = 5) {
+      note("tillKaChing");
+      const c = ready(); if (!c) return;
+      try {
+        const j = jit(0.02);
+        // Mechanical drawer slide + latch click
+        click(0.05, 0.16, 0, 1100, sfxBus, 1.2);
+        click(0.02, 0.18, 0.06, 2600, sfxBus, 2.0);
+        partial(150 * j, 0.07, 0.14, 0.05, "triangle", sfxBus, 80);
+        // Bright brass bell + overtone shimmer
+        const b = 2200 * j;
+        partial(b, 0.9, 0.18, 0.07, "sine", sfxBus);
+        partial(b * 2.0, 0.5, 0.07, 0.07, "sine", sfxBus);
+        partial(b * 2.76, 0.32, 0.04, 0.07, "sine", sfxBus);
+        partial(b * 1.005, 0.85, 0.05, 0.07, "sine", sfxBus);
+        // 4-6 quick falling coin clinks
+        const n = Math.max(4, Math.min(6, coins | 0));
+        for (let i = 0; i < n; i++) {
+          const t = 0.36 + i * 0.075 + Math.random() * 0.012, f = (2900 - i * 170) * jit(0.03);
+          partial(f, 0.13, 0.10, t, "sine", sfxBus);
+          partial(f * 1.5, 0.08, 0.05, t, "sine", sfxBus);
+          click(0.005, 0.04, t, 6000, sfxBus, 2.5);
         }
       } catch { /* */ }
     },

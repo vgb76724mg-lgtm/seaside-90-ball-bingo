@@ -68,3 +68,20 @@ body.phone .free.freeGone{opacity:0;pointer-events:none}
 /* OLL-345: invited friend seated mid-game, waiting (😠) for the next game */
 .waitNext{background:#ff4f9a;color:#fff;border:3px solid #fff;border-radius:14px;padding:8px 10px;font-weight:900;font-size:18px;text-align:center}
 #tickets.waitingNext{opacity:.8}
+/* OLL-348: slim bottom dock tiles on smaller phones (375x667 class) — same buttons, lower profile, tickets get the room (JS47). */
+@media (max-width:430px), (max-height:760px){
+  body.phone .dock, body.play .dock{gap:6px;padding:5px 6px calc(5px + env(safe-area-inset-bottom));border-top-width:2px}
+  body.phone .dock .btn, body.play .dock .btn{min-height:46px;height:46px;padding:2px 4px;border-radius:12px;line-height:1.05;box-shadow:0 3px 0 #0006;white-space:normal}
+  body.phone .dock .auto, body.play .dock .auto{font-size:15px}
+  body.phone .dock .undo, body.play .dock .undo{font-size:14px;border-width:2px}
+  body.phone .dock .claim, body.play .dock .claim{font-size:17px;padding:2px 4px}
+  /* /play: Eyes Down joins the same slim row (wraps back on top once hidden -> bar stays one row) */
+  body.play .dock .dockCall{flex:1.2 1 0;min-width:0;min-height:46px;height:46px;font-size:15px;padding:2px 4px}
+  body.play .dock .auto{flex:1 1 0;min-width:0}
+  body.play .dock .undo{flex:.85 1 0;min-width:0}
+  body.play .dock .claim{flex:1.25 1 0;min-width:0;font-size:15px}
+  body.phone{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+  body.play{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+  body.play:has(.dockCall:not([hidden])){padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+  .ticket-wrap{scroll-margin-bottom:64px}
+}

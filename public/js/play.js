@@ -24,7 +24,7 @@ if (![8500, 6300, 4500, 0].includes(me.speed)) me.speed = 8500;
 let caller = "old_bo", draw, called, stage, status, timer = null;
 const live = { on: null, code: "", pid: null, host: null, me: null, gameId: null, queue: [], lastN: null };
 const SPEED_NAMES = { 8500: "slow", 6300: "medium", 4500: "brisk", 0: "manual" };
-const tv = new TicketView($("tickets"), { onDab: () => { A.dab(); aoa.playCoinClink(2); } });
+const tv = new TicketView($("tickets"), { onDab: () => { A.dab(); aoa.playBrightClink(); } });
 tv.onUndab = () => A.erase();
 const save = () => localStorage.setItem("bingo90.solo", JSON.stringify(me));
 
@@ -81,7 +81,7 @@ $("next").onclick = () => { A.unlock(); if (live.on !== false) { liveSend({ t: "
 $("newgame").onclick = () => { aoa.playTokenDrop(); if (live.on !== false) { liveSend({ t: "newgame" }); return; } newGame(); };
 $("callerImg").onclick = () => { caller = AVATARS[(AVATARS.findIndex(a => a.id === caller) + 1) % AVATARS.length].id; if (live.on) liveSend({ t: "caller", caller }); paint(); };
 document.querySelectorAll(".spd").forEach(b => b.onclick = () => { me.speed = +b.dataset.speed; save(); if (live.on) liveSend({ t: "speed", speed: SPEED_NAMES[me.speed] }); paint(); schedule(); });
-document.querySelectorAll(".cnt").forEach(b => b.onclick = () => { if (called.length && status !== "over") { toast("Eyes down! You can change your tickets for the next game 🎟", 2600); return; } me.count = +b.dataset.c; save(); if (live.on !== false) { liveSendMe({ t: "tickets", count: me.count }); return; } newGame(); });
+document.querySelectorAll(".cnt").forEach(b => b.onclick = () => { if (called.length && status !== "over") { toast("Eyes down! You can change your tickets for the next game 🎟", 2600); return; } A.unlock(); aoa.playBrightClink(); me.count = +b.dataset.c; save(); if (live.on !== false) { liveSendMe({ t: "tickets", count: me.count }); return; } newGame(); });
 $("auto").onclick = () => { me.auto = !me.auto; save(); tv.setAuto(me.auto); paint(); };
 $("undo").onclick = () => { if (!tv.undoLast()) toast("Nothing to undo yet", 1200); };
 $("claim").onclick = () => {
@@ -89,7 +89,7 @@ $("claim").onclick = () => {
   if (live.on !== false) { liveSendMe({ t: "claim", stage }); toast("Claim sent — the caller's checking…", 1500); return; }
   const res = verifyClaim(tv.tickets, called, stage);
   if (!res.ok) { A.buzz(); toast(BANTER.bogus, 3000); return; }
-  A.fanfare(stage); if (stage >= 3) { aoa.playCashDrawer(); aoa.playCoinTrough(12); } else if (stage >= 2) aoa.playCoinCascade(false); else aoa.playCoinClink(3); const won = stage;
+  A.fanfare(stage); aoa.playTillKaChing(stage >= 3 ? 6 : stage >= 2 ? 5 : 4); const won = stage;
   winnerBanner(won, avatarById(me.avatar).name);
   tv.flashWin(res.ticketIndex ?? 0, won);
   winOverlay({ title: won === 3 ? "FULL HOUSE!" : "BINGO! " + STAGES[won], sub: avatarById(me.avatar).name + " wins " + STAGES[won] + "! 🎉 (fun points only)", avatarImg: avatarById(me.avatar).img });
@@ -178,7 +178,7 @@ function onMeMsg(m) {
   else if (m.t === "claim_result" && !m.ok) { A.buzz(); toast(m.msg, 3000); }
   else if (m.t === "win") {
     const won = m.stage;
-    A.fanfare(won); if (won >= 3) { aoa.playCashDrawer(); aoa.playCoinTrough(12); } else if (won >= 2) aoa.playCoinCascade(false); else aoa.playCoinClink(3);
+    A.fanfare(won); aoa.playTillKaChing(won >= 3 ? 6 : won >= 2 ? 5 : 4);
     winnerBanner(won, m.name);
     if (m.pid === live.pid) tv.flashWin(m.ticketIndex ?? 0, won);
     winOverlay({ title: won === 3 ? "FULL HOUSE!" : "BINGO! " + STAGES[won], sub: m.name + " wins " + STAGES[won] + "! 🎉 (fun points only)", avatarImg: avatarById(m.avatar).img });
