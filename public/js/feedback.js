@@ -7,6 +7,7 @@ const CSS = [
 "#bingoFb{position:fixed;left:50%;transform:translateX(-50%) translateY(12px);bottom:calc(70px + env(safe-area-inset-bottom,0px));width:calc(100vw - 20px);max-width:350px;z-index:2147483000;background:linear-gradient(180deg,#0f2a4d,#0b1f3a);color:#fff8e1;border:2px solid #e3b93c;border-radius:16px;box-shadow:0 8px 28px rgba(0,0,0,.55);padding:10px 12px 12px;font:600 14px/1.3 system-ui,-apple-system,'Segoe UI',sans-serif;opacity:0;transition:opacity .25s,transform .25s;box-sizing:border-box}",
 "#bingoFb.on{opacity:1;transform:translateX(-50%) translateY(0)}",
 "#bingoFb *{box-sizing:border-box}",
+"#bingoFb:focus-within,#bingoFb.typing{top:calc(10px + env(safe-area-inset-top, 0px));bottom:auto}",
 "#bingoFb .fbHead{display:flex;align-items:center;justify-content:space-between;gap:8px}",
 "#bingoFb .fbTitle{font:800 16px/1.2 Georgia,'Times New Roman',serif;color:#ffd95a}",
 "#bingoFb .fbX{flex:0 0 auto;width:30px;height:30px;border-radius:50%;border:1px solid #e3b93c;background:transparent;color:#ffd95a;font-size:18px;line-height:1;cursor:pointer;padding:0}",
@@ -16,7 +17,7 @@ const CSS = [
 "#bingoFb .fbMood .e{font-size:26px;line-height:1.1}",
 "#bingoFb .fbMood.sel{border-color:#ffd95a;background:#2a4f80;box-shadow:0 0 0 2px rgba(255,217,90,.35)}",
 "#bingoFb .fbNoteRow{display:flex;gap:6px;margin-top:8px}",
-"#bingoFb .fbNote{flex:1 1 auto;min-width:0;height:38px;border-radius:10px;border:1px solid #3b5a86;background:#fffaf0;color:#1a1a1a;padding:0 9px;font:500 14px system-ui,sans-serif}",
+"#bingoFb .fbNote{flex:1 1 auto;min-width:0;height:38px;border-radius:10px;border:1px solid #3b5a86;background:#fffaf0;color:#1a1a1a;padding:0 9px;font:500 16px system-ui,sans-serif;-webkit-user-select:text;user-select:text;touch-action:manipulation}",
 "#bingoFb .fbSend{flex:0 0 auto;height:38px;padding:0 14px;border-radius:10px;border:2px solid #e3b93c;background:#e3b93c;color:#2a1a05;font:800 14px system-ui,sans-serif;cursor:pointer}",
 "#bingoFb .fbSend:disabled{opacity:.45;cursor:default}",
 "#bingoFb .fbThanks{text-align:center;font:800 17px/1.3 Georgia,serif;color:#ffd95a;padding:14px 4px}",
@@ -35,14 +36,20 @@ function form() {
   card.innerHTML = "<div class='fbHead'><div class='fbTitle'>How's Seaside Bingo feeling?</div><button type='button' class='fbX' aria-label='Close feedback'>×</button></div>"
     + "<div class='fbNudge'>Tap a face — takes 2 secs &amp; helps us polish it!</div>"
     + "<div class='fbRow'>" + MOODS.map(([m, e, l]) => "<button type='button' class='fbMood' data-mood='" + m + "' aria-pressed='false'><span class='e'>" + e + "</span><span>" + l + "</span></button>").join("") + "</div>"
-    + "<div class='fbNoteRow'><input class='fbNote' type='text' maxlength='180' placeholder='Quick note? (optional)' aria-label='Quick note (optional)'><button type='button' class='fbSend' disabled>Send</button></div>";
+    + "<div class='fbNoteRow'><input class='fbNote' type='text' enterkeyhint='send' maxlength='180' placeholder='Quick note? (optional)' aria-label='Quick note (optional)'><button type='button' class='fbSend' disabled>Send</button></div>";
   const send = card.querySelector(".fbSend");
   card.querySelector(".fbX").onclick = () => close(true);
   card.querySelectorAll(".fbMood").forEach(b => b.onclick = () => {
     sel = b.dataset.mood;
     card.querySelectorAll(".fbMood").forEach(x => { x.classList.toggle("sel", x === b); x.setAttribute("aria-pressed", x === b); });
-    send.disabled = false;
+    syncSend();
   });
+  const inp = card.querySelector(".fbNote");
+  const syncSend = () => { send.disabled = !(sel || (inp.value || "").trim()); };
+  inp.addEventListener("input", syncSend);
+  inp.addEventListener("focus", () => card.classList.add("typing"));
+  inp.addEventListener("blur", () => card.classList.remove("typing"));
+  inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); syncSend(); if (!send.disabled) submit(); } });
   send.onclick = submit;
 }
 function who() {
@@ -53,8 +60,9 @@ function who() {
   return { player: String(player).slice(0, 24), room };
 }
 async function submit() {
-  if (!sel) return;
-  const mood = sel, note = (card.querySelector(".fbNote").value || "").trim().slice(0, 180);
+  const note = (card.querySelector(".fbNote").value || "").trim().slice(0, 180);
+  if (!sel && !note) return;
+  const mood = sel || "note";
   const { player, room } = who();
   ls.set(K_DONE, String(Date.now()));
   try { window.__aoa?.playBrightClink?.(); } catch {}
@@ -62,8 +70,9 @@ async function submit() {
   card.innerHTML = "<div class='fbThanks'>Thanks! Feedback sent 🙌</div>";
   clearTimeout(autoCloseTimer); autoCloseTimer = setTimeout(() => close(false), 1200);
 }
-function open() {
+function open(manual) {
   clearTimeout(openTimer); clearTimeout(autoCloseTimer);
+  if (!manual) ls.set(K_DISMISS, String(Date.now())); // OLL-357: 24h cooldown starts the moment it shows
   build(); form(); card.hidden = false;
   requestAnimationFrame(() => card.classList.add("on"));
 }
@@ -90,7 +99,7 @@ function gearBtn() {
   const menu = document.getElementById("optsMenu"); if (!menu || menu.querySelector(".fbGearBtn")) return;
   const cardEl = menu.querySelector(".optsCard") || menu;
   const b = document.createElement("button"); b.type = "button"; b.className = "fbGearBtn"; b.textContent = "💬 Quick Feedback";
-  b.onclick = () => { menu.hidden = true; open(); };
+  b.onclick = () => { menu.hidden = true; open(true); }; // manual open from gear: no cooldown stamp
   const done = cardEl.querySelector(".optsClose");
   if (done) cardEl.insertBefore(b, done); else cardEl.appendChild(b);
 }
