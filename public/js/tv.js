@@ -78,7 +78,18 @@ function renderStages(stage, status) {
 function renderPlayers(players) {
   const el = $("players"); el.innerHTML = "";
   if (!players.length) { el.textContent = "Waiting for players to scan in…"; return; }
-  for (const p of players) {
+  // OLL-347: with 18–30 in the hall, show the hall count + every real player + the House Players closest to winning.
+  const house = players.filter(p => p.isHouse);
+  let shown = players;
+  if (house.length) {
+    const humans = players.filter(p => !p.isHouse);
+    const near = house.filter(p => !p.waiting).sort((a, b) => (a.togo ?? 99) - (b.togo ?? 99)).slice(0, 6);
+    const head = document.createElement("span"); head.className = "badge hallCount"; head.dataset.testid = "hall-count";
+    head.textContent = "👥 " + players.length + " in hall · " + humans.length + " real player" + (humans.length === 1 ? "" : "s") + " + " + house.length + " House Players";
+    el.appendChild(head);
+    shown = [...humans, ...near];
+  }
+  for (const p of shown) {
     const a = avatarById(p.avatar), b = document.createElement("span");
     b.className = "badge" + (p.online ? "" : " off"); b.innerHTML = '<img alt="" src="' + a.img + '"><span></span>';
     b.lastChild.textContent = p.name + " ×" + (p.count || 1) + (p.waiting ? " 😠 next game" : ""); if (p.waiting) b.classList.add("waitingNext"); b.title = (p.count || 1) + " ticket" + (p.count === 1 ? "" : "s"); el.appendChild(b);
@@ -86,9 +97,10 @@ function renderPlayers(players) {
 }
 function renderOneToGo(m) {
   const el = $("oneToGo");
-  const names = m.status === "playing" && m.called.length ? m.players.filter(p => p.togo === 1).map(p => p.name) : [];
+  const all = m.status === "playing" && m.called.length ? m.players.filter(p => p.togo === 1).map(p => p.name) : [];
+  const names = all.length > 4 ? [...all.slice(0, 4), (all.length - 4) + " more"] : all;
   el.hidden = !names.length;
-  el.textContent = names.length ? "🔥 " + names.join(" & ") + (names.length > 1 ? " are" : " is") + " 1 to go!" : "";
+  el.textContent = names.length ? "🔥 " + names.join(" & ") + (all.length > 1 ? " are" : " is") + " 1 to go!" : "";
 }
 document.querySelectorAll("#maxPick .mx").forEach(b => b.onclick = () => send({ t: "maxtickets", max: +b.dataset.m }));
 function showBall(n) {

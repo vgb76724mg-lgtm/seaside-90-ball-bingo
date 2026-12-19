@@ -112,11 +112,11 @@ test("ticket count can't change mid-game (friendly next-game note) but can chang
   p.send({ t: "tickets", count: 2 });
   const locked = await p.wait(m => m.t === "count_result");
   assert.equal(locked.ok, false); assert.equal(locked.code, "mid_game"); assert.match(locked.msg, /next game/);
-  assert.equal([...room.players.values()][0].tickets.length, 5);
+  assert.equal([...room.players.values()].find(p => !p.isHouse).tickets.length, 5);
   // play to full house
   let guard = 0;
   while (room.status !== "over" && guard++ < 200) {
-    const pl = [...room.players.values()][0];
+    const pl = [...room.players.values()].find(p => !p.isHouse);
     host.send({ t: "next" });
     await new Promise(r => setTimeout(r, 5));
     if (room.status === "playing" && room.called.length > 5) { p.send({ t: "claim", stage: room.stage }); await new Promise(r => setTimeout(r, 5)); }

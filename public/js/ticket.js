@@ -84,6 +84,7 @@ function handle(m) {
   } else if (m.t === "state") {
     if (m.gameId != null && m.gameId !== gameId) { if (gameId != null) tv.clearDabs(); gameId = m.gameId; }
     state = m; tv.stage = m.stage; tv.setCalled(m.called); renderStages(m.stage, m.status);
+    paintHall(m);
     maxTickets = m.maxTickets || 6; selCnt();
     $("changeT").classList.toggle("locked", m.canChangeTickets === false);
     $("tkPick").hidden = m.canChangeTickets === false; // OLL-347: picker only before Eyes Down / between games
@@ -104,6 +105,16 @@ function handle(m) {
     if (mine) tv.flashWin(m.ticketIndex ?? 0, m.stage);
     winOverlay({ title: mine ? "YOU WIN! " + m.stageName : "BINGO! " + m.stageName, sub: (mine ? "Well done " + m.name + "!" : m.name + " wins " + m.stageName) + " 🎉", avatarImg: avatarById(m.avatar).img, ms: 4500 });
   }
+}
+const HALL_HOST = "#gameScreen .bar";
+// OLL-347: compact hall badge "👥 24 in hall" (House Players make up the numbers) — no long player list on phones.
+function paintHall(m) {
+  let el = document.getElementById("hallBadge");
+  if (!el) { el = document.createElement("span"); el.id = "hallBadge"; el.dataset.testid = "hall-badge";
+    el.style.cssText = "font:700 12px/1.2 system-ui,sans-serif;padding:3px 7px;border-radius:999px;background:#fff4c2;color:#3a2208;border:1px solid #c9a227;white-space:nowrap;flex:0 0 auto";
+    const host = document.querySelector(HALL_HOST); if (!host) return; host.appendChild(el); }
+  const n = m.hallCount ?? (m.players || []).length;
+  el.textContent = "👥 " + n + " in hall"; el.title = (m.humanCount ?? "") + " real player" + (m.humanCount === 1 ? "" : "s") + " + " + (m.houseCount ?? 0) + " House Players";
 }
 $("auto").onclick = () => { me.auto = !me.auto; saveMe(); paintAuto(); tv.setAuto(me.auto); };
 function paintAuto() { $("auto").textContent = "Auto-Dab: " + (me.auto ? "ON" : "OFF"); $("auto").classList.toggle("on", me.auto); }

@@ -117,6 +117,16 @@ bindInviteButton(document.getElementById("inviteFriend"), "Seaside 90-Ball Bingo
 addFairgroundControl(document.querySelector(".aoaFairSlot"));
 mountBingoVolumePill($("bingoVolSlot"), { showMusic: true });
 
+const HALL_HOST = "header.ptop";
+// OLL-347: compact hall badge "👥 24 in hall" (House Players make up the numbers) — no long player list on phones.
+function paintHall(m) {
+  let el = document.getElementById("hallBadge");
+  if (!el) { el = document.createElement("span"); el.id = "hallBadge"; el.dataset.testid = "hall-badge";
+    el.style.cssText = "font:700 12px/1.2 system-ui,sans-serif;padding:3px 7px;border-radius:999px;background:#fff4c2;color:#3a2208;border:1px solid #c9a227;white-space:nowrap;flex:0 0 auto";
+    const host = document.querySelector(HALL_HOST); if (!host) return; host.appendChild(el); }
+  const n = m.hallCount ?? (m.players || []).length;
+  el.textContent = "👥 " + n + " in hall"; el.title = (m.humanCount ?? "") + " real player" + (m.humanCount === 1 ? "" : "s") + " + " + (m.houseCount ?? 0) + " House Players";
+}
 // ---- OLL-346: live server room behind Solo /play -------------------------------------------------------------
 // /play opens (or re-opens) a live room and sits this phone in it as Player 1 + host, so Eyes Down / Next Ball /
 // Auto-call / New Game drive the server draw, and anyone arriving from the Invite link plays the same live draw.
@@ -147,6 +157,7 @@ function onHostMsg(m) {
     if (!first) { tv.clearDabs(); setBall(null); }
   }
   called = m.called.slice(); stage = m.stage; status = m.status; caller = m.caller || caller;
+  paintHall(m);
   tv.stage = stage; tv.setCalled(called); drum.setCalled(called);
   if (m.current != null && m.current !== live.lastN) { live.lastN = m.current; setBall(m.current); }
   if (m.current == null) live.lastN = null;

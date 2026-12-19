@@ -13,6 +13,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const SPEEDS = { slow: 8500, medium: 6300, brisk: 4500, manual: 0 }; // slightly slower ball release (Gavin 19 Dec 2026)
 const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 const AVATAR_IDS = AVATARS.map(a => a.id);
+// OLL-347: 18–30 rotating House Players make up the numbers until real humans arrive (never called "bots" in the UI).
+export const HOUSE_NAMES = ["Old Bo", "Karen", "Kim", "Prichard", "Tinfoil Terry", "Gav", "Itch", "Doris", "Big Trev", "Nana Pat", "Pier Pete", "Chippy Chas", "Seagull Sam", "Beryl", "Marge", "Arthur", "Shazza", "Baz", "Madge", "Reg", "Kev", "Dot", "Brenda", "Norm", "Gladys", "Sid", "Maureen", "Dave", "Tricia", "Ron", "Vera", "Colin", "Val", "Mick", "Joan", "Gerry"];
+const HOUSE_REACT_MIN = Number(process.env.BINGO_HOUSE_REACT_MS || 1800);
 
 export function lanAddresses() {
   const out = [];
@@ -44,8 +47,53 @@ export function createBingoServer() {
     return c;
   }
   function freshGame(room) {
+    clearTimeout(room.houseTimer); room.houseTimer = null;
     room.gameId = (room.gameId || 0) + 1; room.draw = makeDraw(); room.called = []; room.stage = 1; room.status = "waiting"; room.winners = []; room.pausedUntil = 0;
     for (const p of room.players.values()) { p.tickets = generateTickets(p.count); p.waitingNext = false; }
+    fillHouse(room); // fresh shuffled 18–30 hall, freshly rotated House Players
+  }
+  const humansOf = room => [...room.players.values()].filter(p => !p.isHouse);
+  const houseOf = room => [...room.players.values()].filter(p => p.isHouse);
+  function fillHouse(room) {
+    for (const h of houseOf(room)) room.players.delete(h.pid);
+    room.hallTarget = 18 + Math.floor(Math.random() * 13);
+    const want = Math.max(0, room.hallTarget - humansOf(room).length);
+    // Shuffle-bag rotation: every name is used before any repeats.
+    const taken = new Set(humansOf(room).map(p => p.name));
+    const names = [];
+    while (names.length < want) {
+      if (!room.houseBag || !room.houseBag.length) { room.houseBag = HOUSE_NAMES.slice(); for (let i = room.houseBag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [room.houseBag[i], room.houseBag[j]] = [room.houseBag[j], room.houseBag[i]]; } }
+      const n = room.houseBag.pop(); if (!taken.has(n) && !names.includes(n)) names.push(n);
+    }
+    names.forEach((name, i) => {
+      const pid = "house_" + Math.random().toString(36).slice(2, 10);
+      room.players.set(pid, { pid, name, avatar: AVATAR_IDS[(i + Math.floor(Math.random() * AVATAR_IDS.length)) % AVATAR_IDS.length], count: 1, tickets: generateTickets(1), sockets: new Set(), lastClaim: 0, isHouse: true });
+    });
+  }
+  /** A real human arrives: one House Player steps aside so humans always take priority. */
+  function stepHouseAside(room) { const hs = houseOf(room); if (hs.length) room.players.delete(hs[Math.floor(Math.random() * hs.length)].pid); }
+  function awardStage(room, p, res) {
+    clearTimeout(room.houseTimer); room.houseTimer = null;
+    const stage = room.stage;
+    room.winners.push({ name: p.name, avatar: p.avatar, stage, stageName: STAGES[stage], ball: room.called.length });
+    broadcast(room, { t: "win", pid: p.pid, name: p.name, avatar: p.avatar, stage, stageName: STAGES[stage], ticketIndex: res.ticketIndex, line: BANTER["win" + stage], isHouse: !!p.isHouse });
+    if (stage >= 3) { room.status = "over"; room.stage = 4; clearTimeout(room.timer); }
+    else { room.stage++; room.pausedUntil = Date.now() + 6000; schedule(room); }
+    broadcast(room, publicState(room));
+    if (room.status === "playing") checkHouseClaims(room); // the next prize may already be complete on the same balls
+  }
+  /** After each ball: if a House Player can validly claim the current prize, let it react after ~1.8–2.8s so a fast human can still beat it. */
+  function checkHouseClaims(room) {
+    if (room.status !== "playing" || room.houseTimer) return;
+    const hp = houseOf(room).find(p => verifyClaim(p.tickets, room.called, room.stage).ok);
+    if (!hp) return;
+    const stage = room.stage, gameId = room.gameId;
+    room.houseTimer = setTimeout(() => {
+      room.houseTimer = null;
+      if (room.status !== "playing" || room.stage !== stage || room.gameId !== gameId || !room.players.has(hp.pid)) return;
+      const res = verifyClaim(hp.tickets, room.called, room.stage);
+      if (res.ok) awardStage(room, hp, res);
+    }, HOUSE_REACT_MIN + Math.random() * 1000);
   }
   function makeRoom() {
     const room = { code: newCode(), hosts: new Set(), players: new Map(), speed: "slow", timer: null, caller: "old_bo", maxTickets: 6 };
@@ -64,7 +112,8 @@ export function createBingoServer() {
       stage: room.stage, stageName: STAGES[room.stage] || "Game over", status: room.status,
       speed: room.speed, winners: room.winners, caller: room.caller, gameId: room.gameId,
       maxTickets: room.maxTickets, canChangeTickets: betweenGames(room),
-      players: [...room.players.values()].map(p => ({ pid: p.pid, name: p.name, avatar: p.avatar, count: p.count, online: p.sockets.size > 0, waiting: !!p.waitingNext, togo: p.waitingNext ? null : playerToGo(room, p) })),
+      hallCount: room.players.size, humanCount: humansOf(room).length, houseCount: houseOf(room).length,
+      players: [...room.players.values()].map(p => ({ pid: p.pid, name: p.name, avatar: p.avatar, count: p.count, online: p.isHouse ? true : p.sockets.size > 0, isHouse: !!p.isHouse, waiting: !!p.waitingNext, togo: p.waitingNext ? null : playerToGo(room, p) })),
     };
   }
   const send = (ws, msg) => { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); };
@@ -85,6 +134,7 @@ export function createBingoServer() {
     room.called.push(n);
     broadcast(room, { t: "ball", n, count: room.called.length, call: CALLS[n] });
     broadcast(room, publicState(room));
+    checkHouseClaims(room);
     schedule(room);
   }
 
@@ -107,16 +157,17 @@ export function createBingoServer() {
         // A missing count means the default (1). Anything sent must be a whole number 1–6, else the join is rejected.
         if (m.count !== undefined && !isValidCount(m.count)) return send(ws, { t: "error", code: "bad_count", msg: "Pick between 1 and 6 tickets" });
         const count = Math.min(isValidCount(m.count) ? m.count : 1, room.maxTickets);
-        const avatar = AVATAR_IDS.includes(m.avatar) ? m.avatar : AVATAR_IDS[room.players.size % AVATAR_IDS.length];
+        const avatar = AVATAR_IDS.includes(m.avatar) ? m.avatar : AVATAR_IDS[humansOf(room).length % AVATAR_IDS.length];
         let p = m.pid && room.players.get(m.pid);
         const isNew = !p;
         const midGame = room.called.length > 0 && room.status === "playing";
-        const humansBefore = room.players.size;
+        const humansBefore = humansOf(room).length;
+        if (isNew) stepHouseAside(room);
         // OLL-345: never store "You" as a server-side name; unnamed players get "Player N".
         const cleanName = n => { const t = String(n || "").trim().slice(0, 16); return !t || /^you$/i.test(t) ? "" : t; };
         if (!p) {
           const pid = Math.random().toString(36).slice(2, 10);
-          p = { pid, name: cleanName(m.name) || ("Player " + (room.players.size + 1)), avatar, count, tickets: generateTickets(count), sockets: new Set(), lastClaim: 0 };
+          p = { pid, name: cleanName(m.name) || ("Player " + (humansOf(room).length + 1)), avatar, count, tickets: generateTickets(count), sockets: new Set(), lastClaim: 0 };
           room.players.set(pid, p);
         } else { if (cleanName(m.name)) p.name = cleanName(m.name); if (AVATAR_IDS.includes(m.avatar)) p.avatar = m.avatar; }
         p.sockets.add(ws); ws.room = room; ws.role = "player"; ws.player = p;
@@ -164,12 +215,7 @@ export function createBingoServer() {
           for (const h of room.hosts) send(h, { t: "checking", name: p.name, line: BANTER.checking });
           const res = verifyClaim(p.tickets, room.called, room.stage);
           if (res.ok) {
-            const stage = room.stage;
-            room.winners.push({ name: p.name, avatar: p.avatar, stage, stageName: STAGES[stage], ball: room.called.length });
-            broadcast(room, { t: "win", pid: p.pid, name: p.name, avatar: p.avatar, stage, stageName: STAGES[stage], ticketIndex: res.ticketIndex, line: BANTER["win" + stage] });
-            if (stage >= 3) { room.status = "over"; room.stage = 4; clearTimeout(room.timer); }
-            else { room.stage++; room.pausedUntil = Date.now() + 6000; schedule(room); }
-            broadcast(room, publicState(room));
+            awardStage(room, p, res);
           } else {
             send(ws, { t: "claim_result", ok: false, msg: BANTER.bogus });
             if (!spam) for (const h of room.hosts) send(h, { t: "bogus", name: p.name, line: BANTER.bogus });
@@ -200,7 +246,7 @@ export function createBingoServer() {
     });
   });
   const hb = setInterval(() => { for (const ws of wss.clients) { if (!ws.isAlive) { ws.terminate(); continue; } ws.isAlive = false; ws.ping(); } }, 30000);
-  server.on("close", () => { clearInterval(hb); for (const r of rooms.values()) clearTimeout(r.timer); });
+  server.on("close", () => { clearInterval(hb); for (const r of rooms.values()) { clearTimeout(r.timer); clearTimeout(r.houseTimer); } });
   return { app, server, wss, rooms };
 }
 
