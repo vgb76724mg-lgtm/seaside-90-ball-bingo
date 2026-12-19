@@ -121,8 +121,9 @@ const optionsMenu = setupOptionsMenu($("optsBtn"), "bingo90.opts", applyOpts);
 $("undo").onclick = () => { A.unlock(); if (!tv.undoLast()) toast("Nothing to undo yet", 1200); };
 $("claim").onclick = () => { A.unlock(); send({ t: "claim", stage: state ? state.stage : undefined }); toast("Claim sent — the caller's checking…", 1500); };
 window.__bingoPhone = { tv, get state() { return state; }, get pid() { return pid; } };
-// Rejoin automatically if this phone already has a seat in this room
-if (room && pid) connect();
+// OLL-346: an invite link /ticket?room=XXXX drops straight onto a live ticket — no code entry, no name/avatar wall.
+// New arrivals send no name, so the server seats them as "Player N" (never "You"); a phone that already sat here rejoins its seat.
+if (room) { $("joinScreen").hidden = true; if (!pid) me.name = ""; connect(); }
 
 // One-tap Invite Friend: shares this room's ticket join link with mates.
 bindInviteButton($("inviteFriend"), "Seaside 90-Ball Bingo", () => (room ? location.origin + "/ticket?room=" + room : ""));
