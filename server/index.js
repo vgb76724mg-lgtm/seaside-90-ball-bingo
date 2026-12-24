@@ -8,6 +8,7 @@ import { WebSocketServer } from "ws";
 import { qrSvgPath } from "../shared/qr.js";
 import { makeDraw, generateTickets, verifyClaim, ticketToGo, isValidCount, CALLS, BANTER, STAGES } from "../shared/bingo.js";
 import { AVATARS } from "../shared/avatars.js";
+import { speedStatic, keepMediaCache } from "./speedStatic.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const SPEEDS = { slow: 8500, medium: 6300, brisk: 4500, manual: 0 }; // slightly slower ball release (Gavin 19 Dec 2026)
@@ -26,8 +27,9 @@ export function lanAddresses() {
 export function createBingoServer() {
   const app = express();
   const rooms = new Map();
+  app.use(speedStatic([path.join(ROOT, "public")])); // lighter WebP avatars + 1-day image/audio cache (JS47)
   app.use("/shared", express.static(path.join(ROOT, "shared")));
-  app.use(express.static(path.join(ROOT, "public"), { extensions: ["html"] }));
+  app.use(express.static(path.join(ROOT, "public"), { extensions: ["html"], setHeaders: keepMediaCache }));
   app.get("/favicon.ico", (_q, res) => res.redirect(301, "/favicon.svg"));
   // OLL-349: emoji feedback votes (in-memory, capped 200) + best-effort JSONL log on disk.
   const feedbackVotes = [];
