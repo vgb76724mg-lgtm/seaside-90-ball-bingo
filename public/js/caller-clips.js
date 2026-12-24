@@ -1,6 +1,6 @@
 // UK bingo caller clips: real CC0 Great Yarmouth caller + original seaside Tannoy win shouts (softer level, ~-18..-19 LUFS).
 // Files live in /sfx/caller/. Credit: JS47.
-import { settings, voiceSlots } from "/js/audio.js?v=balls1";
+import { settings, voiceSlots } from "/js/audio.js?v=ios1";
 
 const BASE = "/sfx/caller/";
 export const CALLER_CLIPS = {

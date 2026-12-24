@@ -1,8 +1,8 @@
-import { aoa, addFairgroundControl, mountBingoVolumePill } from "/js/aoaBingo.js";
+import { aoa, addFairgroundControl, mountBingoVolumePill } from "/js/aoaBingo.js?v=ios1";
 import { Drum, ballColour } from "/js/drum.js";
 import { buildBoard, paintBoard } from "/js/board.js";
-import * as A from "/js/audio.js?v=balls1";
-import * as CV from "/js/caller-voice.js"; // OLL-355 British caller voice + crowd call-and-response (synth only)
+import * as A from "/js/audio.js?v=ios1";
+import * as CV from "/js/caller-voice.js?v=ios1"; // OLL-355 British caller voice + crowd call-and-response (synth only)
 import { winOverlay, toast, hintOnce, winnerBanner } from "/js/fx.js";
 import { AVATARS, avatarById } from "/shared/avatars.js";
 import { STAGES, BANTER } from "/shared/bingo.js";
@@ -89,12 +89,38 @@ function renderPlayers(players) {
     el.appendChild(head);
     shown = [...humans, ...near];
   }
+  if (!house.length) {
+    const head = document.createElement("span"); head.className = "badge hallCount"; head.dataset.testid = "hall-count";
+    head.textContent = "👥 " + players.length + " in hall";
+    el.appendChild(head);
+  }
+  const chips = [];
   for (const p of shown) {
     const a = avatarById(p.avatar), b = document.createElement("span");
     b.className = "badge" + (p.online ? "" : " off"); b.innerHTML = '<img alt="" src="' + a.img + '"><span></span>';
     b.lastChild.textContent = p.name + " ×" + (p.count || 1) + (p.waiting ? " 😠 next game" : ""); if (p.waiting) b.classList.add("waitingNext"); b.title = (p.count || 1) + " ticket" + (p.count === 1 ? "" : "s"); el.appendChild(b);
+    chips.push(b);
   }
+  // 40-player tidy (24 Dec 2026, JS47): never let a name badge be clipped by the bottom bar — hide the overflow cleanly behind a "+N more" pill.
+  fitPlayerChips(el, chips, players.length);
+  lastPlayersForFit = players;
 }
+let lastPlayersForFit = null, fitQueued = false;
+function fitPlayerChips(el, chips, total) {
+  el.querySelectorAll(".morePill").forEach(x => x.remove());
+  chips.forEach(c => { c.hidden = false; });
+  const foot = document.querySelector("footer.controls");
+  const limit = (foot ? foot.getBoundingClientRect().top : innerHeight) - 6;
+  const box = el.getBoundingClientRect();
+  if (!chips.length || box.bottom <= limit && chips.every(c => c.getBoundingClientRect().bottom <= limit)) return;
+  const more = document.createElement("span"); more.className = "badge morePill"; more.dataset.testid = "players-more";
+  el.appendChild(more);
+  let visible = chips.length;
+  const fits = () => el.getBoundingClientRect().bottom <= limit && [...el.children].every(c => c.hidden || c.getBoundingClientRect().bottom <= limit);
+  while (visible > 0 && !fits()) { visible--; chips[visible].hidden = true; more.textContent = "+" + (total - visible) + " more"; }
+  if (visible === chips.length) more.remove();
+}
+window.addEventListener("resize", () => { if (fitQueued || !lastPlayersForFit) return; fitQueued = true; requestAnimationFrame(() => { fitQueued = false; renderPlayers(lastPlayersForFit); }); });
 function renderOneToGo(m) {
   const el = $("oneToGo");
   const all = m.status === "playing" && m.called.length ? m.players.filter(p => p.togo === 1).map(p => p.name) : [];

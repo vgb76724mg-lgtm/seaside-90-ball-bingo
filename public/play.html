@@ -1,5 +1,5 @@
 <!doctype html><html lang="en-GB"><head><meta charset="utf-8"><link rel="icon" href="/favicon.svg"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Seaside 90-Ball Bingo — Solo</title><link rel="stylesheet" href="/css/bingo.css"><link rel="stylesheet" href="/css/phone.css"><link rel="stylesheet" href="/css/play.css?v=pills355"></head>
+<title>Seaside 90-Ball Bingo — Solo</title><link rel="stylesheet" href="/css/bingo.css?v=ios1"><link rel="stylesheet" href="/css/phone.css?v=ios1"><link rel="stylesheet" href="/css/play.css?v=ios1"></head>
 <body class="phone play">
 <header class="ptop"><div class="brand mid">Seaside Bingo · Solo</div><button type="button" class="invite-friend-btn compact" id="inviteFriend" data-testid="btn-invite-friend">📲 Invite Friend</button>
 <span id="bingoVolSlot" style="display:inline-flex;align-items:center"></span><span class="free">FREE PLAY · fun points only</span></header>
@@ -7,7 +7,6 @@
   <section class="pleft">
     <div class="pcaller"><img id="callerImg" alt="caller" title="Tap to change caller"><div class="callTxt" id="callTxt">Pick your tickets, then press Eyes Down!</div></div>
     <div class="pdrum"><canvas id="drum"></canvas><div class="cur" id="cur">–</div></div>
-    <div class="stages" id="stages"></div>
     <div class="board" id="board"></div>
     <div class="pctl">
       <button class="btn sun" id="start">▶ Eyes Down!</button><button class="btn" id="next">Next Ball</button><button class="btn pink" id="newgame">New Game</button>
@@ -22,13 +21,18 @@
     </details>
   </section>
   <section class="pright">
+    <div class="stages" id="stages"></div>
+    <div class="bgNudge" id="bgNudge" hidden role="group" aria-label="Between games: add or drop tickets" data-testid="between-games-nudge">
+      <div class="bgTitle">🎟 Between games — add or drop tickets?</div>
+      <div class="bgRow"><button type="button" class="btn bgStep" id="bgMinus" aria-label="Drop a ticket">−</button><span class="bgPlaying" id="bgPlaying">Playing 1 ticket</span><button type="button" class="btn bgStep" id="bgPlus" aria-label="Add a ticket">+</button></div>
+    </div>
     <div class="pctl counts six" id="ticketPick"><span class="tkOffer" id="tkOffer">Tickets:</span><button class="btn cnt" data-c="1">1</button><button class="btn cnt" data-c="2">2</button><button class="btn cnt" data-c="3">3</button><button class="btn cnt" data-c="4">4</button><button class="btn cnt" data-c="5">5</button><button class="btn cnt" data-c="6">6</button><button type="button" class="btn optsBtn" id="optsBtn" aria-label="Ticket options">⚙️</button></div>
     <div class="prevCalls" id="prevCalls" aria-live="polite"><div class="pcHead"><span class="pcLbl">◀ LAST CALLS</span><span class="pcCards" hidden></span><span class="pcCount">0/90</span></div><div class="pcNums"><span class="pcEmpty">Previous calls appear here…</span></div></div>
     <div id="tickets"></div>
   </section>
 </div>
-<div class="dock"><button type="button" class="btn sun dockCall" id="dockCall" data-act="start">▶ Eyes Down!</button><button class="btn auto" id="auto">Auto-Dab: OFF</button><button class="btn undo" id="undo" aria-label="Undo last dab">↶ Undo Dab</button><button class="btn pink claim" id="claim">BINGO! CLAIM</button></div>
-<script type="module" src="/js/play.js?v=slim348"></script>
-<script type="module" src="/js/feedback.js?v=fb349"></script>
+<div class="dock"><button type="button" class="btn sun dockCall" id="dockCall" data-act="start">▶ Eyes Down!</button><button class="btn auto" id="auto">Auto-Dab: <span class="autoState">OFF</span></button><button class="btn undo" id="undo" aria-label="Undo last dab">↶ Undo Dab</button><button class="btn pink claim" id="claim">BINGO! CLAIM</button></div>
+<script type="module" src="/js/play.js?v=ios1"></script>
+<script type="module" src="/js/feedback.js?v=ios1"></script>
 <div class="winner-banner" id="winnerBanner" hidden></div>
 </body></html>

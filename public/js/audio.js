@@ -23,11 +23,26 @@ export function saveSettings() {
 }
 
 let ctx = null, musicGain = null, musicTimer = null, musicStep = 0;
+let iosKicked = false;
 export function unlock() {
   try {
     if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; ctx = new AC(); musicGain = ctx.createGain(); musicGain.gain.value = targetMusicGain(); musicGain.connect(ctx.destination); }
-    if (ctx.state === "suspended") ctx.resume();
+    if (ctx.state !== "running") { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); }
+    // iOS WebKit: a 1-sample silent buffer started inside the tap wakes the audio hardware cleanly.
+    if (!iosKicked || ctx.state !== "running") {
+      iosKicked = true;
+      try { const b = ctx.createBuffer(1, 1, 22050); const src = ctx.createBufferSource(); src.buffer = b; src.connect(ctx.destination); src.start(0); } catch {}
+    }
   } catch { ctx = null; }
+}
+// First tap anywhere (touch, pointer or click) unlocks Web Audio on iPhone / X's WKWebView.
+if (typeof window !== "undefined") {
+  const EVS = ["touchstart", "touchend", "pointerdown", "click"];
+  const firstTap = () => { unlock(); if (ctx && ctx.state === "running") EVS.forEach((ev) => window.removeEventListener(ev, firstTap, true)); };
+  EVS.forEach((ev) => window.addEventListener(ev, firstTap, { capture: true, passive: true }));
+  // Coming back from the background can leave iOS audio suspended/interrupted: resume on the next tap.
+  const reTap = () => { if (ctx && ctx.state !== "running") { iosKicked = false; unlock(); } };
+  EVS.forEach((ev) => window.addEventListener(ev, reTap, { capture: true, passive: true }));
 }
 function tone(freq, dur, { type = "sine", vol = 0.3, when = 0, out = null, attack = 0.01 } = {}) {
   if (!ctx) return;

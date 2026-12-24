@@ -211,3 +211,9 @@ body.tv .top .callerToggle{font-size:max(12px,1.5vmin);min-height:34px}
   body.play .pcaller{gap:6px}
   body.play .callerToggle{font-size:11px;padding:3px 7px;min-height:30px}
 }
+
+/* Phone winner banner fits "🏆 FULL HOUSE WINNER! 🏆" on 375px screens (24 Dec 2026, JS47) */
+@media (max-width:480px){
+  .winner-banner:not(.tvbanner){max-width:calc(100vw - 12px);box-sizing:border-box;padding:.3em .45em;border-width:4px;border-radius:18px}
+  .winner-banner:not(.tvbanner) .wb-title{font-size:clamp(20px,6.6vw,34px);white-space:nowrap}
+}

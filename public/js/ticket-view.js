@@ -82,6 +82,7 @@ export class TicketView {
     this.el.classList.toggle("compact", this.mode === "compact");
     this.el.classList.toggle("big", this.mode === "big");
     this.el.classList.toggle("many", n >= 4); document.body.classList.toggle("many", n >= 4);
+    document.body.classList.toggle("twoTk", n === 2); // 2 tickets from the off: squeeze both onto one phone screen (24 Dec 2026, JS47)
     // Scroll mode (Gavin, 19 Dec 2026): every ticket is shown in one vertical stack and the page scrolls
     // up and down through them, so the pager is no longer needed.
     for (const w of this.list.children) w.hidden = false;

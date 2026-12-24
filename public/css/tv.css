@@ -81,3 +81,8 @@ body.tv{height:100vh;overflow:hidden;display:flex;flex-direction:column;font-siz
 
 /* OLL-334: side join QR tucked away on narrow TV while balls are drawing (header 📱 QR pops the centred card) */
 .join.qrTucked{display:none !important}
+
+/* 40-player tidy (24 Dec 2026, JS47): hall count header + "+N more" pill, no clipped name badges */
+.players{overflow:hidden;align-content:flex-start}
+.players .badge.hallCount{flex:1 0 100%;justify-content:center;background:#fff4c2;color:#3a2208;border:2px solid #c9a227;font-weight:900;text-transform:uppercase;letter-spacing:.04em}
+.players .badge.morePill{background:#ff4f9a;color:#fff;border:2px solid #fff;font-weight:900}

@@ -1,10 +1,11 @@
-import { aoa, addFairgroundControl, mountBingoVolumePill } from "/js/aoaBingo.js";
-import { TicketView } from "/js/ticket-view.js";
+import { aoa, addFairgroundControl, mountBingoVolumePill } from "/js/aoaBingo.js?v=ios1";
+import { TicketView } from "/js/ticket-view.js?v=ios1";
 import { ballColour } from "/js/drum.js";
-import * as A from "/js/audio.js?v=balls1";
+import * as A from "/js/audio.js?v=ios1";
 import { winOverlay, toast, hintOnce, winnerBanner } from "/js/fx.js";
 import { AVATARS, avatarById } from "/shared/avatars.js";
-import { STAGES } from "/shared/bingo.js";
+import { paintAutoLook } from "/js/autoDabLook.js";
+import { STAGES, BANTER } from "/shared/bingo.js";
 import { setupOptionsMenu, paintCounts } from "/js/options.js";
 import { bindInviteButton } from "/js/inviteShare.js";
 
@@ -12,7 +13,7 @@ const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
 let room = (qs.get("room") || "").toUpperCase();
 const store = JSON.parse(localStorage.getItem("bingo90.me") || "{}");
-let me = { name: store.name || "", avatar: store.avatar || AVATARS[Math.floor(Math.random() * AVATARS.length)].id, count: store.count || 1, auto: store.auto ?? false };
+let me = { name: store.name || "", avatar: store.avatar || AVATARS[Math.floor(Math.random() * AVATARS.length)].id, count: store.count || 2, auto: store.auto ?? false };
 let pid = room ? localStorage.getItem("bingo90.pid." + room) : null;
 let ws = null, state = null, joined = false, gameId = null;
 A.settings.voice = 0; // the TV does the talking; phones do dabs + fanfare
@@ -39,7 +40,37 @@ document.querySelectorAll(".cnt2").forEach(b => b.onclick = () => {
   if (c > maxTickets) { toast("The host allows up to " + maxTickets + " ticket" + (maxTickets === 1 ? "" : "s") + " each", 2400); return; }
   send({ t: "tickets", count: c });
 });
-$("tkPick").addEventListener("click", e => { const b = e.target.closest(".tkN"); if (!b) return; A.unlock(); aoa.playBrightClink(); const c = +b.dataset.c; if (c === me.count) return; if (state && state.canChangeTickets === false) { toast("Eyes down! You can change your tickets for the next game 🎟", 2600); return; } if (c > maxTickets) { toast("The host allows up to " + maxTickets + " ticket" + (maxTickets === 1 ? "" : "s") + " each", 2400); return; } send({ t: "tickets", count: c }); });
+function requestCount(c) {
+  c = Math.max(1, Math.min(6, c | 0));
+  if (c === me.count) return;
+  if (state && state.canChangeTickets === false) { toast("Eyes down! You can change your tickets for the next game 🎟", 2600); return; }
+  if (c > maxTickets) { toast("The host allows up to " + maxTickets + " ticket" + (maxTickets === 1 ? "" : "s") + " each", 2400); return; }
+  A.unlock(); aoa.playBrightClink();
+  send({ t: "tickets", count: c });
+}
+$("tkPick").addEventListener("click", e => { const b = e.target.closest(".tkN"); if (!b) return; A.unlock(); aoa.playBrightClink(); requestCount(+b.dataset.c); });
+// Between-games nudge: − / + add or drop tickets (24 Dec 2026, JS47).
+$("bgMinus").onclick = () => requestCount(me.count - 1);
+$("bgPlus").onclick = () => requestCount(me.count + 1);
+let nudgeWasShown = false;
+function syncBetweenNudge() {
+  const n = $("bgNudge"); if (!n) return;
+  n.hidden = !(state && state.status === "over" && state.canChangeTickets !== false);
+  // Bring the nudge into view once when the game ends (after the win overlay/banner), so players see it.
+  const over = !!(state && state.status === "over" && state.canChangeTickets !== false);
+  if (over && !nudgeWasShown) {
+    nudgeWasShown = true;
+    setTimeout(() => {
+      const wb = $("winnerBanner");
+      const wait = 7600;
+      setTimeout(() => { if (!n.hidden) n.scrollIntoView({ behavior: "smooth", block: "center" }); }, wait);
+    }, 0);
+  }
+  if (!over) nudgeWasShown = false;
+  $("bgPlaying").textContent = "Playing " + me.count + " ticket" + (me.count === 1 ? "" : "s");
+  $("bgMinus").disabled = me.count <= 1;
+  $("bgPlus").disabled = me.count >= maxTickets;
+}
 selNames(); selAv(); selCnt();
 $("joinBtn").onclick = () => {
   A.unlock();
@@ -72,7 +103,14 @@ function renderStages(stage, status) {
   });
 }
 function setBall(n, pop) { const c = $("cur"); c.textContent = n ?? "–"; c.style.setProperty("--c", n ? ballColour(n) : "#ffd23f"); if (pop) { c.classList.remove("pop"); void c.offsetWidth; c.classList.add("pop"); } }
-function updateClaim() { $("claim").classList.toggle("ready", !!state && state.status === "playing" && tv.canClaim(state.stage)); }
+// Claim / Bingo works for the whole live game (24 Dec 2026, JS47): enabled from Eyes Down until Full House ends,
+// disabled only before the game starts and after it ends. The glow still shows when a real win is on the cards.
+function claimGameOn() { return !!state && (state.status === "playing" || (state.status === "waiting" && state.called.length > 0)); }
+function updateClaim() {
+  const c = $("claim"), on = claimGameOn();
+  c.classList.toggle("ready", on && tv.canClaim(state.stage));
+  c.disabled = !on; c.setAttribute("aria-disabled", on ? "false" : "true");
+}
 
 function handle(m) {
   if (m.t === "error") { $("err").textContent = m.msg; joined = false; $("joinScreen").hidden = false; $("gameScreen").hidden = true; if (!qs.get("room")) { room = ""; } return; }
@@ -80,6 +118,7 @@ function handle(m) {
     if (m.gameId != null && m.gameId !== gameId) { if (gameId != null) tv.clearDabs(); gameId = m.gameId; }
     pid = m.pid; localStorage.setItem("bingo90.pid." + room, pid);
     me.name = m.name; me.avatar = m.avatar; me.count = m.count; saveMe(); selCnt(); paintMe();
+    syncBetweenNudge();
     tv.setTickets(m.tickets); showGame(); updateClaim(); document.body.classList.toggle("manyTk", m.tickets.length >= 2);
   } else if (m.t === "state") {
     if (m.gameId != null && m.gameId !== gameId) { if (gameId != null) tv.clearDabs(); gameId = m.gameId; }
@@ -89,6 +128,7 @@ function handle(m) {
     maxTickets = m.maxTickets || 6; selCnt();
     $("changeT").classList.toggle("locked", m.canChangeTickets === false);
     $("tkPick").hidden = m.canChangeTickets === false; // OLL-347: picker only before Eyes Down / between games
+    syncBetweenNudge();
     $("changeLbl").textContent = m.canChangeTickets === false ? "🎟 My tickets (change for the next game):" : "🎟 My tickets (change between games):";
     setBall(m.current); $("callerImg").src = avatarById(m.caller).img;
     paintWaiting();
@@ -96,7 +136,7 @@ function handle(m) {
   } else if (m.t === "ball") { setBall(m.n, true); $("callTxt").textContent = m.call; if (navigator.vibrate) try { navigator.vibrate(60); } catch {} }
   else if (m.t === "eyesdown") { $("callTxt").textContent = m.line; }
   else if (m.t === "count_result") { if (!m.ok) { toast(m.msg, 2800); selCnt(); } else if (m.nextGame) toast("Fresh tickets for the next game ✔", 1800); }
-  else if (m.t === "claim_result" && !m.ok) { A.buzz(); toast(m.msg, 3000); }
+  else if (m.t === "claim_result" && !m.ok) { A.buzz(); toast(m.msg === BANTER.bogus ? "Not yet — false call! 🙈 " + m.msg : m.msg, 3000); }
   else if (m.t === "freshstart") { toast("📲 " + m.name + " joined — fresh game, new tickets for everyone!", 3200); }
   else if (m.t === "win") {
     A.fanfare(m.stage); aoa.playTillKaChing(m.stage >= 3 ? 6 : m.stage >= 2 ? 5 : 4);
@@ -117,8 +157,8 @@ function paintHall(m) {
   el.textContent = "👥 " + n + " in hall"; el.title = (m.humanCount ?? "") + " real player" + (m.humanCount === 1 ? "" : "s") + " + " + (m.houseCount ?? 0) + " House Players";
 }
 $("auto").onclick = () => { me.auto = !me.auto; saveMe(); paintAuto(); tv.setAuto(me.auto); };
-function paintAuto() { $("auto").textContent = "Auto-Dab: " + (me.auto ? "ON" : "OFF"); $("auto").classList.toggle("on", me.auto); }
-paintAuto(); tv.autoDab = me.auto;
+function paintAuto() { paintAutoLook($("auto"), me.auto); }
+paintAuto(); tv.autoDab = me.auto; updateClaim();
 function applyOpts(o) {
   opts = o;
   tv.setOptions({ autoSort: o.autoSort, togo: o.togo, big: o.big, lastCalled: o.lastCalled });
@@ -132,7 +172,11 @@ tv.onChange = () => flashAuto();
 const optionsMenu = setupOptionsMenu($("optsBtn"), "bingo90.opts", applyOpts);
 { const ct = $("changeT"); ct.hidden = false; optionsMenu.menu.querySelector(".optsClose").before(ct); }
 $("undo").onclick = () => { A.unlock(); if (!tv.undoLast()) toast("Nothing to undo yet", 1200); };
-$("claim").onclick = () => { A.unlock(); send({ t: "claim", stage: state ? state.stage : undefined }); toast("Claim sent — the caller's checking…", 1500); };
+$("claim").onclick = () => {
+  A.unlock();
+  if (!claimGameOn()) { toast(state && state.status === "over" ? "That game's finished — wait for the host to start the next one 🎟" : "Hold on — the game starts when the host presses Eyes Down! 🎱", 2200); return; }
+  send({ t: "claim", stage: state ? state.stage : undefined }); toast("Claim sent — the caller's checking…", 1500);
+};
 window.__bingoPhone = { tv, get state() { return state; }, get pid() { return pid; } };
 // OLL-346: an invite link /ticket?room=XXXX drops straight onto a live ticket — no code entry, no name/avatar wall.
 // New arrivals send no name, so the server seats them as "Player N" (never "You"); a phone that already sat here rejoins its seat.

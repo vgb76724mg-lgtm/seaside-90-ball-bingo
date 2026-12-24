@@ -39,9 +39,17 @@ export function createAoaAudio(opts = {}) {
         sfxBus = ctx.createGain(); sfxBus.connect(ctx.destination);
         fairBus = ctx.createGain(); fairBus.gain.value = 0; fairBus.connect(ctx.destination);
       }
-      if (ctx.state === "suspended" && unlocked) ctx.resume().catch(() => {});
+      if (ctx.state !== "running" && unlocked) { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); }
       return ctx;
     } catch { return null; }
+  }
+
+  // iOS WebKit: a 1-sample silent buffer started inside the tap wakes the audio hardware cleanly.
+  let kicked = null;
+  function kickSilent(c) {
+    if (!c || (kicked === c && c.state === "running")) return;
+    kicked = c;
+    try { const b = c.createBuffer(1, 1, 22050); const src = c.createBufferSource(); src.buffer = b; src.connect(c.destination); src.start(0); } catch { /* */ }
   }
 
   // ---- synthesis helpers ----
@@ -84,7 +92,7 @@ export function createAoaAudio(opts = {}) {
     get fairOn() { return state.fairOn; },
     get fairVol() { return state.fairVol; },
     get bedRunning() { return !!bed; },
-    unlock() { unlocked = true; ac(); syncBed(); scheduleGlass(); },
+    unlock() { unlocked = true; const c = ac(); kickSilent(c); syncBed(); scheduleGlass(); },
 
     /** Brass token dropping into the slot: heavy slot "clunk" + token ring + short rattle. */
     playTokenDrop() {
@@ -315,9 +323,13 @@ export function createAoaAudio(opts = {}) {
 
   if (typeof window !== "undefined" && typeof document !== "undefined") {
     hidden = document.hidden;
-    const onFirst = () => { unlocked = true; ac(); syncBed(); scheduleGlass(); };
-    window.addEventListener("pointerdown", onFirst, { passive: true });
-    window.addEventListener("touchend", onFirst, { passive: true });
+    // First gesture anywhere (touch, pointer or click) unlocks the fairground bed + effects on iPhone / X's WKWebView.
+    const GESTURES = ["touchstart", "touchend", "pointerdown", "click"];
+    const onFirst = () => {
+      unlocked = true; const c = ac(); kickSilent(c); syncBed(); scheduleGlass();
+      if (c && c.state === "running") GESTURES.forEach((ev) => window.removeEventListener(ev, onFirst, true));
+    };
+    GESTURES.forEach((ev) => window.addEventListener(ev, onFirst, { capture: true, passive: true }));
     window.addEventListener("keydown", onFirst);
     document.addEventListener("visibilitychange", () => { hidden = document.hidden; syncBed(); scheduleGlass(); });
     window.addEventListener("pagehide", () => { hidden = true; stopBed(); stopGlass(); });

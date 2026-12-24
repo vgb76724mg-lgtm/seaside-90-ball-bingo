@@ -20,7 +20,7 @@ body.phone{font-size:18px;padding:12px 10px 120px;max-width:900px;margin:auto}
 .changeT{font-size:16px;color:#cfe;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .changeT .btn{padding:.3em .8em}
 .dock{position:fixed;left:0;right:0;bottom:0;display:flex;gap:10px;padding:10px 10px calc(10px + env(safe-area-inset-bottom));background:#0b1f3af2;border-top:3px solid var(--sun);z-index:40;max-width:900px;margin:auto}
-.dock .auto{flex:1;font-size:21px;background:#455;color:#fff}
+.dock .auto{flex:1;font-size:21px;background:#d62828;color:#fff} /* OFF = red (was grey #455) */
 .dock .auto.on{background:#2ecc71;color:#012}
 .dock .claim{flex:1.5;font-size:30px;padding:.55em}
 .dock .claim.ready{animation:glowSun .8s infinite alternate}
@@ -84,4 +84,66 @@ body.phone .free.freeGone{opacity:0;pointer-events:none}
   body.play{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
   body.play:has(.dockCall:not([hidden])){padding-bottom:calc(64px + env(safe-area-inset-bottom))}
   .ticket-wrap{scroll-margin-bottom:64px}
+}
+
+/* Auto-Dab look (24 Dec 2026, JS47): ON solid green, OFF solid red; only the ON/OFF word (.autoState) flashes gently. */
+.dock .auto{transition:none}
+.dock .auto .autoState{display:inline-block;font-weight:900;animation:autoStatePulse 1.4s ease-in-out infinite}
+@keyframes autoStatePulse{0%,100%{opacity:1}50%{opacity:.3}}
+/* "Flash Auto-Dab" option (all dabbed): glow moves off the whole button onto the ON/OFF word only. */
+.dock .auto.flashFull{animation:none}
+.dock .auto.flashFull .autoState{animation:autoStatePulse 1.4s ease-in-out infinite,autoStateFull .7s steps(1,end) infinite}
+@keyframes autoStateFull{50%{color:#ffd23f;text-shadow:0 0 6px #fff,0 0 12px #ffd23f}}
+@media (prefers-reduced-motion:reduce){.dock .auto .autoState,.dock .auto.flashFull .autoState{animation:none;opacity:1}}
+
+/* Between-games nudge + stage pills above the ticket picker (24 Dec 2026, JS47). */
+body.play .pright > .stages{justify-content:center;margin:0 0 -2px}
+.bgNudge{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 10px;margin:0;padding:5px 8px;border-radius:14px;border:2px solid #ffd23f;background:linear-gradient(180deg,#1d3f6e,#12294a);color:#fff8e1;animation:bgNudgeGlow 1.6s ease-in-out infinite}
+.bgNudge[hidden]{display:none}
+.bgNudge .bgTitle{font-weight:900;font-size:15px;color:#ffd95a;text-align:center;line-height:1.2}
+.bgNudge .bgRow{display:flex;align-items:center;gap:8px}
+.bgNudge .bgStep{min-width:44px;min-height:36px;height:36px;padding:0;font-size:24px;font-weight:900;line-height:1;border-radius:10px;background:#ffd23f;color:#1b1206;box-shadow:0 2px 0 #0006}
+.bgNudge .bgStep:disabled{opacity:.35;cursor:default}
+.bgNudge .bgPlaying{min-width:118px;text-align:center;font-weight:900;font-size:15px;white-space:nowrap}
+@keyframes bgNudgeGlow{0%,100%{box-shadow:0 0 0 0 rgba(255,210,63,.0),0 0 6px rgba(255,210,63,.35)}50%{box-shadow:0 0 0 4px rgba(255,210,63,.35),0 0 18px rgba(255,210,63,.8)}}
+@media (prefers-reduced-motion:reduce){.bgNudge{animation:none;box-shadow:0 0 0 3px rgba(255,210,63,.45)}}
+@media (max-width:400px), (max-height:700px){
+  .bgNudge{padding:4px 6px}
+  .bgNudge .bgTitle{font-size:14px}
+  .bgNudge .bgStep{min-width:42px;min-height:34px;height:34px;font-size:22px}
+}
+
+/* 2 tickets from the off (24 Dec 2026, JS47): both full 3x9 tickets fit on one phone screen without scrolling. */
+@media (max-width:820px){
+  body.phone.twoTk #tickets .ticket-wrap{padding:3px 4px 4px;margin:0 0 5px;border-radius:10px;box-shadow:0 3px 0 #0005}
+  body.phone.twoTk #tickets .ticket-head{font-size:14px;padding:0 3px 1px;line-height:1.2}
+  body.phone.twoTk #tickets .ticket{gap:2px}
+  body.phone.twoTk #tickets .tcell{aspect-ratio:1.5;border-radius:5px}
+  body.phone.twoTk #tickets .tcell.num{font-size:clamp(20px,7.4cqw,34px)}
+  body.phone.twoTk .prevCalls{padding-top:3px;padding-bottom:3px;margin-bottom:0}
+  body.phone.twoTk .pcNums{min-height:26px}
+}
+@media (max-width:820px) and (max-height:700px){
+  body.phone.twoTk #gameScreen{gap:4px}
+  body.phone.twoTk .bar .callerMini img{height:40px}
+  body.phone.twoTk .bar .callerMini .cur{width:48px;height:48px;font-size:25px;border-width:3px}
+  body.phone.twoTk .callTxt{font-size:16px;padding:3px 8px}
+  body.play.twoTk header.ptop{gap:4px}
+  body.play.twoTk .playGrid{gap:5px}
+  body.play.twoTk .pright, body.play.twoTk .pleft{gap:5px}
+}
+
+/* Claim / Bingo stays clearly active all game; only dimmed before Eyes Down and after Full House (24 Dec 2026, JS47). */
+.dock .claim:disabled{opacity:.5;filter:saturate(.6);cursor:default}
+.dock .claim:disabled:active{transform:none;box-shadow:0 3px 0 #0006}
+/* 375x667 phone between games with 2 tickets: tighter top so Ticket 2 clears the bottom dock (24 Dec 2026, JS47). */
+@media (max-width:820px) and (max-height:700px){
+  body.phone.twoTk:not(.play) .bgNudge{flex-wrap:nowrap;padding:3px 6px;gap:6px}
+  body.phone.twoTk:not(.play) .bgNudge .bgTitle{font-size:13px}
+  body.phone.twoTk:not(.play) .bgNudge .bgStep{min-height:30px;height:30px;min-width:38px;font-size:20px}
+  body.phone.twoTk:not(.play) .bgNudge .bgPlaying{min-width:0;font-size:14px}
+  body.phone.twoTk:not(.play) #gameScreen:has(.bgNudge:not([hidden])){gap:3px}
+  body.phone.twoTk:not(.play) #gameScreen:has(.bgNudge:not([hidden])) .callerMini img{height:34px}
+  body.phone.twoTk:not(.play) #gameScreen:has(.bgNudge:not([hidden])) .callerMini .cur{width:44px;height:44px;font-size:23px;border-width:3px}
+  body.phone.twoTk:not(.play) #gameScreen:has(.bgNudge:not([hidden])) .prevCalls{padding-top:2px;padding-bottom:2px}
 }

@@ -2,7 +2,7 @@
 // Caller voice: browser Web Speech API (speechSynthesis), prefers a British English en-GB voice, lively pacing.
 // Crowd: short Web Speech replies in a different (higher) voice + 100% original procedural Web Audio effects
 // (duck quack, wolf whistle, knocks, clicks, drum, pub cheer/clap burst). No audio files, no recordings.
-import { settings, saveSettings, unlock, duckMusic, subscribeAudio, voiceSlots } from "/js/audio.js?v=balls1";
+import { settings, saveSettings, unlock, duckMusic, subscribeAudio, voiceSlots } from "/js/audio.js?v=ios1";
 import { callFor, callHTML } from "/js/caller-calls.js";
 
 const hasTTS = () => typeof window !== "undefined" && "speechSynthesis" in window;
@@ -20,6 +20,63 @@ function pickVoices() {
 }
 if (hasTTS()) { pickVoices(); speechSynthesis.addEventListener?.("voiceschanged", pickVoices); }
 
+// ---- iPhone / iOS Safari / X in-app browser unlock (24 Dec 2026, JS47) --------------------------------------
+// iOS only lets speechSynthesis start if it was first primed by a speak() inside a real finger tap, and calling
+// cancel() right before speak() on the same tick silently drops the new line. unlockCaller() primes speech +
+// Web Audio on the first tap anywhere; speakAfterCancel() waits ~60ms after a cancel before speaking.
+let cancelledAt = -1e9, speechPrimed = false;
+function cancelTTSIfBusy() {
+  try {
+    if (!hasTTS()) return false;
+    if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); return true; }
+  } catch {}
+  return false;
+}
+function speakAfterCancel(u, myGen) {
+  const since = performance.now() - cancelledAt;
+  if (since < 60) {
+    timers.push(setTimeout(() => {
+      if (myGen !== undefined && myGen !== gen) return;
+      try { speechSynthesis.speak(u); } catch {}
+    }, Math.max(20, 60 - since)));
+  } else {
+    try { speechSynthesis.speak(u); } catch {}
+  }
+}
+function wakeSilent(c) {
+  // A 1-sample silent buffer started inside the gesture wakes iOS WebKit audio.
+  try { const b = c.createBuffer(1, 1, 22050); const src = c.createBufferSource(); src.buffer = b; src.connect(c.destination); src.start(0); } catch {}
+}
+export function unlockCaller() {
+  if (hasTTS()) {
+    try {
+      pickVoices();
+      if (!speechPrimed && !speechSynthesis.speaking && !speechSynthesis.pending) {
+        const u = new SpeechSynthesisUtterance(" ");
+        u.volume = 0; u.rate = 2;
+        speechSynthesis.speak(u); // must run synchronously inside the user gesture
+        speechPrimed = true;
+      } else if (speechSynthesis.speaking || speechSynthesis.pending) speechPrimed = true;
+      if (speechSynthesis.paused) speechSynthesis.resume();
+    } catch {}
+  }
+  try { unlock(); } catch {}
+  try {
+    if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) ctx = new AC(); }
+    if (ctx) { if (ctx.state !== "running") ctx.resume().catch(() => {}); wakeSilent(ctx); }
+  } catch {}
+}
+const GESTURES = ["touchstart", "touchend", "pointerdown", "click"];
+function armFirstGestureUnlock() {
+  if (typeof window === "undefined") return;
+  const onFirst = () => {
+    unlockCaller();
+    GESTURES.forEach((ev) => window.removeEventListener(ev, onFirst, true));
+  };
+  GESTURES.forEach((ev) => window.addEventListener(ev, onFirst, { capture: true, passive: true }));
+}
+armFirstGestureUnlock();
+
 // ---- Queue: only the newest call matters. Anything still talking is cancelled so calls never pile up or lag.
 let gen = 0, timers = [], slotAudio = null, keepAlive = null;
 const log = [];
@@ -28,7 +85,8 @@ function clearTimers() { timers.forEach(clearTimeout); timers = []; }
 export function stopCaller() {
   gen++; clearTimers();
   if (keepAlive) { clearInterval(keepAlive); keepAlive = null; }
-  try { if (hasTTS()) speechSynthesis.cancel(); } catch {}
+  // iOS WebKit: cancel() when nothing is talking can swallow the next speak(); only cancel if busy.
+  if (cancelTTSIfBusy()) cancelledAt = performance.now();
   try { if (slotAudio) { slotAudio.pause(); slotAudio = null; } } catch {}
   stopFx();
   duckMusic(false);
@@ -69,7 +127,7 @@ export function callOut(text, { slot = null, crowd = null, fx = null, crowdFx = 
     if (crowd && callerOn() && hasTTS()) {
       timers.push(setTimeout(() => {
         if (myGen !== gen || !callerOn()) return;
-        try { const c = utter(crowd, { crowd: true }); c.onend = c.onerror = () => { if (myGen === gen) duckMusic(false); }; speechSynthesis.speak(c); note("crowd", crowd); } catch { duckMusic(false); }
+        try { const c = utter(crowd, { crowd: true }); c.onend = c.onerror = () => { if (myGen === gen) duckMusic(false); }; speakAfterCancel(c, myGen); note("crowd", crowd); } catch { duckMusic(false); }
       }, 120));
     } else duckMusic(false);
   };
@@ -91,7 +149,7 @@ function speakTTS(text, done, myGen) {
     const end = () => { if (finished) return; finished = true; done(); };
     u.onend = end;
     u.onerror = end;
-    speechSynthesis.speak(u); note("caller", text);
+    speakAfterCancel(u, myGen); note("caller", text);
     armKeepAlive(myGen);
     // Safety net: if the engine never fires onend (some mobile browsers), still let the crowd answer.
     const est = 700 + text.length * 62;
@@ -236,10 +294,24 @@ export function mountCallerToggle(host) {
     b.setAttribute("aria-label", on ? "Caller voice on — tap to mute the caller" : "Caller voice off — tap to hear the caller");
     b.title = b.getAttribute("aria-label");
   };
-  b.onclick = (e) => { e.stopPropagation(); unlock(); setCallerOn(!callerOn()); paint(); };
+  b.onclick = (e) => {
+    e.stopPropagation();
+    unlockCaller(); // synchronous inside the tap so iPhone unlocks speech straight away
+    const turningOn = !callerOn();
+    setCallerOn(turningOn); paint();
+    if (turningOn && callerOn() && hasTTS()) {
+      // Short spoken check so the player hears the caller is working.
+      try {
+        const wasBusy = cancelTTSIfBusy(); if (wasBusy) cancelledAt = performance.now();
+        const u = utter("Eyes down, caller on!");
+        speakAfterCancel(u);
+        note("caller", "Eyes down, caller on!");
+      } catch {}
+    }
+  };
   subscribeAudio(paint);
   host.appendChild(b); paint();
   return b;
 }
 
-if (typeof window !== "undefined") window.__bingoCallerVoice = { log, callerOn, setCallerOn, callBall, callOut, stopCaller, playFx, get voices() { return { caller: callerVoice && callerVoice.name, crowd: crowdVoice && crowdVoice.name }; } };
+if (typeof window !== "undefined") window.__bingoCallerVoice = { log, callerOn, setCallerOn, unlockCaller, callBall, callOut, stopCaller, playFx, get voices() { return { caller: callerVoice && callerVoice.name, crowd: crowdVoice && crowdVoice.name }; } };

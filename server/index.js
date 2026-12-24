@@ -97,6 +97,7 @@ export function createBingoServer() {
     clearTimeout(room.houseTimer); room.houseTimer = null;
     const stage = room.stage;
     room.winners.push({ name: p.name, avatar: p.avatar, stage, stageName: STAGES[stage], ball: room.called.length });
+    room.lastAward = { stage, name: p.name, pid: p.pid, gameId: room.gameId, at: Date.now() }; // for "pipped at the post" replies
     broadcast(room, { t: "win", pid: p.pid, name: p.name, avatar: p.avatar, stage, stageName: STAGES[stage], ticketIndex: res.ticketIndex, line: BANTER["win" + stage], isHouse: !!p.isHouse });
     if (stage >= 3) { room.status = "over"; room.stage = 4; clearTimeout(room.timer); }
     else { room.stage++; room.pausedUntil = Date.now() + 6000; schedule(room); }
@@ -223,13 +224,27 @@ export function createBingoServer() {
         } else if (m.t === "avatar" && AVATAR_IDS.includes(m.avatar)) {
           p.avatar = m.avatar; sendTickets(room, p); broadcast(room, publicState(room));
         } else if (m.t === "claim") {
-          if (room.status !== "playing") return;
+          // Simultaneous claims (24 Dec 2026, JS47): never silently drop a claim. If the game just ended on Full House,
+          // or the prize was claimed a split second ago by someone else, tell this player who beat them to it.
+          const pippedMsg = a => "Just pipped at the post! " + a.name + " claimed " + (STAGES[a.stage] || "it") + " a split second first.";
+          const recentAward = st => room.lastAward && room.lastAward.gameId === room.gameId && room.lastAward.stage === st ? room.lastAward : null;
+          if (room.status !== "playing") {
+            const a = room.status === "over" ? recentAward(3) : null;
+            if (a && a.pid !== p.pid) send(ws, { t: "claim_result", ok: false, pipped: true, winner: a.name, stage: a.stage, msg: pippedMsg(a) });
+            else if (a) send(ws, { t: "claim_result", ok: false, alreadyWon: true, msg: "You already won the Full House! 🏆 Wait for the next game." });
+            else if (room.status === "over") send(ws, { t: "claim_result", ok: false, msg: "That game's finished — wait for the next one 🎟" });
+            else send(ws, { t: "claim_result", ok: false, msg: "Hold on — the game starts at Eyes Down! 🎱" });
+            return;
+          }
           if (p.waitingNext) { send(ws, { t: "claim_result", ok: false, msg: "😠 You're in for the next game — hang tight!" }); return; }
           const spam = Date.now() - p.lastClaim < 1500; // rapid re-claims: still judged, but don't spam the TV
           p.lastClaim = Date.now();
           // A claim made for an earlier prize (e.g. a second player shouting just after someone won 1 Line)
           // must never be judged against the next prize.
           if (m.stage !== undefined && Number(m.stage) !== room.stage) {
+            const a = recentAward(Number(m.stage));
+            if (a && a.pid !== p.pid) { send(ws, { t: "claim_result", ok: false, stale: true, pipped: true, winner: a.name, stage: a.stage, msg: pippedMsg(a) }); return; }
+            if (a) { send(ws, { t: "claim_result", ok: false, stale: true, alreadyWon: true, msg: "You already won " + (STAGES[a.stage] || "that prize") + "! 🏆 Eyes down for the next prize." }); return; }
             send(ws, { t: "claim_result", ok: false, stale: true, msg: BANTER.bogus });
             return;
           }

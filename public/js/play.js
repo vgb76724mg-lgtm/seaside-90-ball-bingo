@@ -1,22 +1,23 @@
 import "/js/freePill.js"; // OLL-345: FREE PLAY pill auto-hides after 30 min of play
-import { aoa, addFairgroundControl, mountBingoVolumePill } from "/js/aoaBingo.js";
+import { aoa, addFairgroundControl, mountBingoVolumePill } from "/js/aoaBingo.js?v=ios1";
 import { Drum, ballColour } from "/js/drum.js";
 import { buildBoard, paintBoard } from "/js/board.js";
-import { TicketView } from "/js/ticket-view.js";
-import * as A from "/js/audio.js?v=balls1";
-import * as CV from "/js/caller-voice.js"; // OLL-355 British caller voice + crowd call-and-response (synth only)
+import { TicketView } from "/js/ticket-view.js?v=ios1";
+import * as A from "/js/audio.js?v=ios1";
+import * as CV from "/js/caller-voice.js?v=ios1"; // OLL-355 British caller voice + crowd call-and-response (synth only)
 import { winOverlay, toast, hintOnce, winnerBanner } from "/js/fx.js";
 import { AVATARS, avatarById } from "/shared/avatars.js";
 import { bindInviteButton } from "/js/inviteShare.js";
 import { makeDraw, generateTickets, verifyClaim, CALLS, BANTER, STAGES } from "/shared/bingo.js";
 import { setupOptionsMenu, paintCounts } from "/js/options.js";
+import { paintAutoLook } from "/js/autoDabLook.js";
 
 const $ = id => document.getElementById(id);
 { const rq = (new URLSearchParams(location.search).get("room") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
   if (rq) location.replace("/ticket?room=" + rq); }
 const drum = new Drum($("drum")); buildBoard($("board"));
 const saved = JSON.parse(localStorage.getItem("bingo90.solo") || "{}");
-let me = { avatar: saved.avatar || "gav", count: saved.count || 1, auto: saved.auto ?? true, speed: saved.speed ?? 8500 };
+let me = { avatar: saved.avatar || "gav", count: saved.count || 2, auto: saved.auto ?? true, speed: saved.speed ?? 8500 };
 // Old saved solo speeds (7s / 5s / 3.5s) map onto the slightly slower ball-release paces.
 const OLD_SPEEDS = { 7000: 8500, 5000: 6300, 3500: 4500 };
 if (OLD_SPEEDS[me.speed]) me.speed = OLD_SPEEDS[me.speed];
@@ -40,9 +41,10 @@ function paint() {
   document.querySelectorAll(".spd").forEach(b => b.classList.toggle("sel", +b.dataset.speed === me.speed));
   paintCounts(me.count, 6);
   document.querySelectorAll("#avatarPick .avatar-pick").forEach(b => b.classList.toggle("sel", b.dataset.id === me.avatar));
-  $("auto").textContent = "Auto-Dab: " + (me.auto ? "ON" : "OFF"); $("auto").classList.toggle("on", me.auto);
+  paintAutoLook($("auto"), me.auto);
   $("callerImg").src = avatarById(caller).img;
   $("claim").classList.toggle("ready", status === "playing" && tv.canClaim(stage));
+  syncClaimButton();
   syncDockCall();
   syncTicketPick();
 }
@@ -59,7 +61,8 @@ function syncTicketPick() {
     else if (!playing && gear.parentElement !== row) row.appendChild(gear);
   }
   const offer = $("tkOffer");
-  if (offer) offer.textContent = status === "over" ? "Want more tickets?" : "Tickets:";
+  if (offer) offer.textContent = "Tickets:"; // between games the nudge above says "add or drop tickets?"
+  syncBetweenNudge();
 }
 // OLL-330: thumb-reach Start / Call / New Game in the fixed bottom dock (JS47).
 function syncDockCall() {
@@ -97,14 +100,53 @@ $("next").onclick = () => { A.unlock(); if (live.on !== false) { liveSend({ t: "
 $("newgame").onclick = () => { aoa.playTokenDrop(); if (live.on !== false) { liveSend({ t: "newgame" }); return; } newGame(); };
 $("callerImg").onclick = () => { caller = AVATARS[(AVATARS.findIndex(a => a.id === caller) + 1) % AVATARS.length].id; if (live.on) liveSend({ t: "caller", caller }); paint(); };
 document.querySelectorAll(".spd").forEach(b => b.onclick = () => { me.speed = +b.dataset.speed; save(); if (live.on) liveSend({ t: "speed", speed: SPEED_NAMES[me.speed] }); paint(); schedule(); });
-document.querySelectorAll(".cnt").forEach(b => b.onclick = () => { if (called.length && status !== "over") { toast("Eyes down! You can change your tickets for the next game 🎟", 2600); return; } A.unlock(); aoa.playBrightClink(); me.count = +b.dataset.c; save(); if (live.on !== false) { liveSendMe({ t: "tickets", count: me.count }); return; } newGame(); });
+// Ticket count (pills 1–6 and the between-games − / + nudge). Between games (status "over") the finished game stays on screen
+// and the nudge stays usable until ▶ New Game; offline solo swaps in fresh tickets for the new count without resetting.
+function setTicketCount(c) {
+  c = Math.max(1, Math.min(6, c | 0));
+  if (called.length && status !== "over") { toast("Eyes down! You can change your tickets for the next game 🎟", 2600); return; }
+  A.unlock(); aoa.playBrightClink();
+  if (c === me.count) return;
+  me.count = c; save();
+  if (live.on !== false) { liveSendMe({ t: "tickets", count: me.count }); paint(); return; }
+  if (status === "over") { tv.setTickets(generateTickets(me.count)); tv.setCalled(called || []); paint(); return; }
+  newGame();
+}
+document.querySelectorAll(".cnt").forEach(b => b.onclick = () => setTicketCount(+b.dataset.c));
+$("bgMinus").onclick = () => setTicketCount(me.count - 1);
+$("bgPlus").onclick = () => setTicketCount(me.count + 1);
+let nudgeWasShown = false;
+function syncBetweenNudge() {
+  const n = $("bgNudge"); if (!n) return;
+  n.hidden = status !== "over";
+  // Bring the nudge into view once when the game ends (after the win overlay/banner), so players see it.
+  const over = status === "over";
+  if (over && !nudgeWasShown) {
+    nudgeWasShown = true;
+    setTimeout(() => {
+      const wb = $("winnerBanner");
+      const wait = 7600;
+      setTimeout(() => { if (!n.hidden) n.scrollIntoView({ behavior: "smooth", block: "center" }); }, wait);
+    }, 0);
+  }
+  if (!over) nudgeWasShown = false;
+  $("bgPlaying").textContent = "Playing " + me.count + " ticket" + (me.count === 1 ? "" : "s");
+  $("bgMinus").disabled = me.count <= 1;
+  $("bgPlus").disabled = me.count >= 6;
+}
 $("auto").onclick = () => { me.auto = !me.auto; save(); tv.setAuto(me.auto); paint(); };
 $("undo").onclick = () => { if (!tv.undoLast()) toast("Nothing to undo yet", 1200); };
+// Claim / Bingo works for the whole live game (24 Dec 2026, JS47): enabled from Eyes Down until Full House ends,
+// disabled only before the game starts and after it ends. The glow still shows when a real win is on the cards.
+function claimGameOn() { return status === "playing" || (status === "waiting" && called && called.length > 0); }
+function syncClaimButton() { const c = $("claim"); const on = claimGameOn(); c.disabled = !on; c.setAttribute("aria-disabled", on ? "false" : "true"); }
 $("claim").onclick = () => {
-  A.unlock(); if (status !== "playing") return;
+  A.unlock();
+  if (!claimGameOn()) { toast(status === "over" ? "That game's finished — press ▶ New Game for the next one 🎟" : "Hold on — press ▶ Eyes Down! to start the game 🎱", 2200); return; }
+  if (status !== "playing") status = "playing";
   if (live.on !== false) { liveSendMe({ t: "claim", stage }); toast("Claim sent — the caller's checking…", 1500); return; }
   const res = verifyClaim(tv.tickets, called, stage);
-  if (!res.ok) { A.buzz(); toast(BANTER.bogus, 3000); return; }
+  if (!res.ok) { A.buzz(); toast("Not yet — false call! 🙈 " + BANTER.bogus, 3000); paint(); return; }
   A.fanfare(stage); aoa.playTillKaChing(stage >= 3 ? 6 : stage >= 2 ? 5 : 4); const won = stage;
   winnerBanner(won, avatarById(me.avatar).name);
   tv.flashWin(res.ticketIndex ?? 0, won);
@@ -193,7 +235,7 @@ function onMeMsg(m) {
   } else if (m.t === "ball") { showLiveBall(m.n); }
   else if (m.t === "freshstart") { toast("📲 " + m.name + " joined — fresh game, new tickets for everyone!", 3200); }
   else if (m.t === "count_result") { if (!m.ok) toast(m.msg, 2800); }
-  else if (m.t === "claim_result" && !m.ok) { A.buzz(); toast(m.msg, 3000); }
+  else if (m.t === "claim_result" && !m.ok) { A.buzz(); toast(m.msg === BANTER.bogus ? "Not yet — false call! 🙈 " + m.msg : m.msg, 3000); }
   else if (m.t === "win") {
     const won = m.stage;
     A.fanfare(won); aoa.playTillKaChing(won >= 3 ? 6 : won >= 2 ? 5 : 4);
