@@ -1,5 +1,5 @@
 <!doctype html><html lang="en-GB"><head><meta charset="utf-8"><link rel="icon" href="/favicon.svg"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0b1f3a"><title>My Bingo Ticket</title><link rel="stylesheet" href="/css/bingo.css?v=ios1"><link rel="stylesheet" href="/css/phone.css?v=ios1"></head>
+<meta name="theme-color" content="#0b1f3a"><title>My Bingo Ticket</title><link rel="stylesheet" href="/css/bingo.css?v=spk1"><link rel="stylesheet" href="/css/phone.css?v=spk1"></head>
 <body class="phone">
 <section id="joinScreen" class="screen">
   <div class="brand mid">Seaside 90-Ball Bingo</div>
@@ -20,11 +20,11 @@
   <div class="bar">
     <span class="badge" id="me"><img alt=""><span></span></span>
     <button type="button" class="invite-friend-btn compact" id="inviteFriend" data-testid="btn-invite-friend">📲 Invite</button>
-    <span id="bingoVolSlot" style="display:inline-flex;align-items:center"></span>
+    
     <button type="button" class="btn optsBtn" id="optsBtn" aria-label="Ticket options">⚙️</button>
     <div class="callerMini"><img id="callerImg" alt=""><div class="mini"><div class="cur" id="cur">–</div></div></div>
   </div>
-  <div class="callTxt" id="callTxt">Waiting for host to press Eyes Down!</div>
+  <div class="callRow"><div class="callTxt" id="callTxt">Waiting for host to press Eyes Down!</div><span id="bingoVolSlot" class="callerVolSlot"></span></div>
   <div class="stages" id="stages"></div>
   <div class="bgNudge" id="bgNudge" hidden role="group" aria-label="Between games: add or drop tickets" data-testid="between-games-nudge">
     <div class="bgTitle">🎟 Between games — add or drop tickets?</div>
@@ -40,7 +40,7 @@
     <button class="btn pink claim" id="claim">BINGO! CLAIM</button>
   </div>
 </section>
-<script type="module" src="/js/ticket.js?v=ios1"></script>
-<script type="module" src="/js/feedback.js?v=ios1"></script>
+<script type="module" src="/js/ticket.js?v=spk1"></script>
+<script type="module" src="/js/feedback.js?v=spk1"></script>
 <div class="winner-banner" id="winnerBanner" hidden></div>
 </body></html>

@@ -1,6 +1,6 @@
 // Arcades on Acid token / coin / subtle fairground kit, blended with Seaside 90-Ball Bingo audio settings.
-import { createAoaAudio, mountFairgroundButton, mountVolumePill } from "/js/aoaFairground.js?v=ios1";
-import { settings, saveSettings, startMusic, stopMusic, musicPlaying, subscribeAudio, unlock } from "/js/audio.js?v=ios1";
+import { createAoaAudio, mountFairgroundButton, mountVolumePill } from "/js/aoaFairground.js?v=spk1";
+import { settings, saveSettings, startMusic, stopMusic, musicPlaying, subscribeAudio, unlock } from "/js/audio.js?v=spk1";
 
 export const aoa = createAoaAudio({
   storageKey: "bingo90.fairground.v1",

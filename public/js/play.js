@@ -1,10 +1,10 @@
 import "/js/freePill.js"; // OLL-345: FREE PLAY pill auto-hides after 30 min of play
-import { aoa, addFairgroundControl, mountBingoVolumePill } from "/js/aoaBingo.js?v=ios1";
+import { aoa, addFairgroundControl, mountBingoVolumePill } from "/js/aoaBingo.js?v=spk1";
 import { Drum, ballColour } from "/js/drum.js";
 import { buildBoard, paintBoard } from "/js/board.js";
-import { TicketView } from "/js/ticket-view.js?v=ios1";
-import * as A from "/js/audio.js?v=ios1";
-import * as CV from "/js/caller-voice.js?v=ios1"; // OLL-355 British caller voice + crowd call-and-response (synth only)
+import { TicketView } from "/js/ticket-view.js?v=spk1";
+import * as A from "/js/audio.js?v=spk1";
+import * as CV from "/js/caller-voice.js?v=spk1"; // OLL-355 British caller voice + crowd call-and-response (synth only)
 import { winOverlay, toast, hintOnce, winnerBanner } from "/js/fx.js";
 import { AVATARS, avatarById } from "/shared/avatars.js";
 import { bindInviteButton } from "/js/inviteShare.js";
@@ -16,6 +16,20 @@ const $ = id => document.getElementById(id);
 { const rq = (new URLSearchParams(location.search).get("room") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
   if (rq) location.replace("/ticket?room=" + rq); }
 const drum = new Drum($("drum")); buildBoard($("board"));
+// One-time upgrade (24 Dec 2026): returning phones that saved the old 1-ticket default move to 2 tickets once.
+// The flag is set straight away, so whatever the player picks afterwards is saved and kept as before.
+const DEFAULT2_FLAG = "bingo_default2_v1";
+let default2Pending = false;
+try {
+  if (!localStorage.getItem(DEFAULT2_FLAG)) {
+    for (const k of ["bingo90.solo", "bingo90.me"]) {
+      const o = JSON.parse(localStorage.getItem(k) || "null");
+      if (o && typeof o === "object" && o.count === 1) { o.count = 2; localStorage.setItem(k, JSON.stringify(o)); }
+    }
+    localStorage.setItem(DEFAULT2_FLAG, "pending"); // stays "pending" until the live seat itself shows 2 tickets
+    default2Pending = true; // a live seat kept from before may still hold 1 ticket on the server
+  } else if (localStorage.getItem(DEFAULT2_FLAG) === "pending") default2Pending = true;
+} catch {}
 const saved = JSON.parse(localStorage.getItem("bingo90.solo") || "{}");
 let me = { avatar: saved.avatar || "gav", count: saved.count || 2, auto: saved.auto ?? true, speed: saved.speed ?? 8500 };
 // Old saved solo speeds (7s / 5s / 3.5s) map onto the slightly slower ball-release paces.
@@ -107,7 +121,7 @@ function setTicketCount(c) {
   if (called.length && status !== "over") { toast("Eyes down! You can change your tickets for the next game 🎟", 2600); return; }
   A.unlock(); aoa.playBrightClink();
   if (c === me.count) return;
-  me.count = c; save();
+  default2Pending = false; try { if (localStorage.getItem(DEFAULT2_FLAG) === "pending") localStorage.setItem(DEFAULT2_FLAG, "1"); } catch {} me.count = c; save();
   if (live.on !== false) { liveSendMe({ t: "tickets", count: me.count }); paint(); return; }
   if (status === "over") { tv.setTickets(generateTickets(me.count)); tv.setCalled(called || []); paint(); return; }
   newGame();
@@ -218,6 +232,7 @@ function onHostMsg(m) {
   if (m.status === "over" && status !== "over") window.__bingoFeedback?.onGameEnd?.(); // OLL-349
   called = m.called.slice(); stage = m.stage; status = m.status; caller = m.caller || caller;
   paintHall(m);
+  if (default2Pending && live.pid) applyDefault2(document.querySelectorAll("#tickets .ticket-wrap").length || null);
   tv.stage = stage; tv.setCalled(called); drum.setCalled(called);
   if (m.current != null && m.current !== live.lastN) { live.lastN = m.current; setBall(m.current); }
   if (m.current == null) live.lastN = null;
@@ -229,6 +244,7 @@ function onMeMsg(m) {
   if (m.t === "tickets") {
     live.pid = m.pid; ssSet("bingo90.soloPid." + live.code, m.pid);
     tv.setTickets(m.tickets); tv.setCalled(called || []); paint();
+    applyDefault2(m.tickets.length);
   } else if (m.t === "eyesdown") {
     A.gong(); const line = m.line + " " + BANTER.line1;
     CV.showLine($("callTxt"), line); CV.callOpener(line);
@@ -244,6 +260,17 @@ function onMeMsg(m) {
     winOverlay({ title: won === 3 ? "FULL HOUSE!" : "BINGO! " + STAGES[won], sub: m.name + " wins " + STAGES[won] + "! 🎉 (fun points only)", avatarImg: avatarById(m.avatar).img });
     CV.showLine($("callTxt"), m.line || BANTER["win" + won]); CV.callWin(BANTER["win" + won], won);
   }
+}
+// Finish the one-time 2-ticket upgrade for a live seat kept from before (the server remembers its old 1 ticket).
+// Only while tickets can be changed (before Eyes Down / between games); mid-game it waits for the next between-games moment.
+function applyDefault2(serverCount) {
+  if (!default2Pending) return;
+  if (serverCount == null) return;
+  if (serverCount !== 1) { default2Pending = false; try { if (localStorage.getItem(DEFAULT2_FLAG) === "pending") localStorage.setItem(DEFAULT2_FLAG, "1"); } catch {} return; }
+  if (called && called.length && status !== "over") return;
+  default2Pending = false; try { if (localStorage.getItem(DEFAULT2_FLAG) === "pending") localStorage.setItem(DEFAULT2_FLAG, "1"); } catch {}
+  me.count = 2; save();
+  liveSendMe({ t: "tickets", count: 2 });
 }
 function joinAsPlayer() {
   const ws = new WebSocket(wsUrl()); live.me = ws;

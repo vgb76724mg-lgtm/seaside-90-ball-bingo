@@ -1,8 +1,8 @@
-import { aoa, addFairgroundControl, mountBingoVolumePill } from "/js/aoaBingo.js?v=ios1";
+import { aoa, addFairgroundControl, mountBingoVolumePill } from "/js/aoaBingo.js?v=spk1";
 import { Drum, ballColour } from "/js/drum.js";
 import { buildBoard, paintBoard } from "/js/board.js";
-import * as A from "/js/audio.js?v=ios1";
-import * as CV from "/js/caller-voice.js?v=ios1"; // OLL-355 British caller voice + crowd call-and-response (synth only)
+import * as A from "/js/audio.js?v=spk1";
+import * as CV from "/js/caller-voice.js?v=spk1"; // OLL-355 British caller voice + crowd call-and-response (synth only)
 import { winOverlay, toast, hintOnce, winnerBanner } from "/js/fx.js";
 import { AVATARS, avatarById } from "/shared/avatars.js";
 import { STAGES, BANTER } from "/shared/bingo.js";

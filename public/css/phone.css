@@ -147,3 +147,16 @@ body.play .pright > .stages{justify-content:center;margin:0 0 -2px}
   body.phone.twoTk:not(.play) #gameScreen:has(.bgNudge:not([hidden])) .callerMini .cur{width:44px;height:44px;font-size:23px;border-width:3px}
   body.phone.twoTk:not(.play) #gameScreen:has(.bgNudge:not([hidden])) .prevCalls{padding-top:2px;padding-bottom:2px}
 }
+
+/* Speaker 🔊 moved out of the top header into the caller strip, right beside Caller ON (24 Dec 2026, JS47). */
+.callerVolSlot{display:inline-flex;align-items:center;flex:0 0 auto}
+.callerVolSlot .aoa-vol-btn{width:38px;height:38px;min-width:38px;min-height:38px;border-radius:999px;border:2px solid #1d7a3a;background:linear-gradient(180deg,#46d36a,#2aa34c);font-size:18px;box-shadow:0 2px 0 #0007}
+.callerVolSlot .aoa-vol-btn.muted{opacity:.8;border-color:#8a8f99;background:linear-gradient(180deg,#c9ccd3,#9ea3ad)}
+body.play .pcaller .callerVolSlot{align-self:center;margin-left:2px}
+body.play .pcaller .callerToggle{margin-left:0}
+.callRow{display:flex;align-items:center;gap:6px}
+.callRow .callTxt{flex:1;min-width:0}
+@media (max-width:400px), (max-height:700px){
+  .callerVolSlot .aoa-vol-btn{width:36px;height:36px;min-width:36px;min-height:36px;font-size:17px}
+  body.play .callerToggle{min-height:36px}
+}

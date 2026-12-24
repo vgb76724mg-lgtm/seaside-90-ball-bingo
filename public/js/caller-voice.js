@@ -2,7 +2,7 @@
 // Caller voice: browser Web Speech API (speechSynthesis), prefers a British English en-GB voice, lively pacing.
 // Crowd: short Web Speech replies in a different (higher) voice + 100% original procedural Web Audio effects
 // (duck quack, wolf whistle, knocks, clicks, drum, pub cheer/clap burst). No audio files, no recordings.
-import { settings, saveSettings, unlock, duckMusic, subscribeAudio, voiceSlots } from "/js/audio.js?v=ios1";
+import { settings, saveSettings, unlock, duckMusic, subscribeAudio, voiceSlots } from "/js/audio.js?v=spk1";
 import { callFor, callHTML } from "/js/caller-calls.js";
 
 const hasTTS = () => typeof window !== "undefined" && "speechSynthesis" in window;

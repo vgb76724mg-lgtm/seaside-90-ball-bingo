@@ -1,7 +1,7 @@
-import { aoa, addFairgroundControl, mountBingoVolumePill } from "/js/aoaBingo.js?v=ios1";
-import { TicketView } from "/js/ticket-view.js?v=ios1";
+import { aoa, addFairgroundControl, mountBingoVolumePill } from "/js/aoaBingo.js?v=spk1";
+import { TicketView } from "/js/ticket-view.js?v=spk1";
 import { ballColour } from "/js/drum.js";
-import * as A from "/js/audio.js?v=ios1";
+import * as A from "/js/audio.js?v=spk1";
 import { winOverlay, toast, hintOnce, winnerBanner } from "/js/fx.js";
 import { AVATARS, avatarById } from "/shared/avatars.js";
 import { paintAutoLook } from "/js/autoDabLook.js";
@@ -12,6 +12,20 @@ import { bindInviteButton } from "/js/inviteShare.js";
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
 let room = (qs.get("room") || "").toUpperCase();
+// One-time upgrade (24 Dec 2026): returning phones that saved the old 1-ticket default move to 2 tickets once.
+// The flag is set straight away, so whatever the player picks afterwards is saved and kept as before.
+const DEFAULT2_FLAG = "bingo_default2_v1";
+let default2Pending = false;
+try {
+  if (!localStorage.getItem(DEFAULT2_FLAG)) {
+    for (const k of ["bingo90.solo", "bingo90.me"]) {
+      const o = JSON.parse(localStorage.getItem(k) || "null");
+      if (o && typeof o === "object" && o.count === 1) { o.count = 2; localStorage.setItem(k, JSON.stringify(o)); }
+    }
+    localStorage.setItem(DEFAULT2_FLAG, "pending"); // stays "pending" until the live seat itself shows 2 tickets
+    default2Pending = true; // a live seat kept from before may still hold 1 ticket on the server
+  } else if (localStorage.getItem(DEFAULT2_FLAG) === "pending") default2Pending = true;
+} catch {}
 const store = JSON.parse(localStorage.getItem("bingo90.me") || "{}");
 let me = { name: store.name || "", avatar: store.avatar || AVATARS[Math.floor(Math.random() * AVATARS.length)].id, count: store.count || 2, auto: store.auto ?? false };
 let pid = room ? localStorage.getItem("bingo90.pid." + room) : null;
@@ -33,14 +47,15 @@ const ap = $("avatarPick");
 if (ap) { for (const a of AVATARS) { const b = document.createElement("button"); b.className = "avatar-pick"; b.dataset.id = a.id; b.innerHTML = '<img alt="" src="' + a.img + '"><span>' + a.name + "</span>"; b.onclick = () => { me.avatar = a.id; selAv(); }; ap.appendChild(b); } }
 function selAv() { if (!ap) return; ap.querySelectorAll(".avatar-pick").forEach(b => b.classList.toggle("sel", b.dataset.id === me.avatar)); }
 function selCnt() { paintCounts(me.count, maxTickets); document.querySelectorAll(".tkN").forEach(b => { b.classList.toggle("sel", +b.dataset.c === me.count); b.disabled = +b.dataset.c > maxTickets; }); }
-document.querySelectorAll(".cnt").forEach(b => b.onclick = () => { me.count = +b.dataset.c; selCnt(); });
+document.querySelectorAll(".cnt").forEach(b => b.onclick = () => { default2Pending = false; try { if (localStorage.getItem(DEFAULT2_FLAG) === "pending") localStorage.setItem(DEFAULT2_FLAG, "1"); } catch {} me.count = +b.dataset.c; selCnt(); });
 document.querySelectorAll(".cnt2").forEach(b => b.onclick = () => {
   const c = +b.dataset.c;
   if (state && state.canChangeTickets === false) { toast("Eyes down! You can change your tickets for the next game 🎟", 2600); return; }
   if (c > maxTickets) { toast("The host allows up to " + maxTickets + " ticket" + (maxTickets === 1 ? "" : "s") + " each", 2400); return; }
-  send({ t: "tickets", count: c });
+  default2Pending = false; try { if (localStorage.getItem(DEFAULT2_FLAG) === "pending") localStorage.setItem(DEFAULT2_FLAG, "1"); } catch {} send({ t: "tickets", count: c });
 });
 function requestCount(c) {
+  default2Pending = false; try { if (localStorage.getItem(DEFAULT2_FLAG) === "pending") localStorage.setItem(DEFAULT2_FLAG, "1"); } catch {}
   c = Math.max(1, Math.min(6, c | 0));
   if (c === me.count) return;
   if (state && state.canChangeTickets === false) { toast("Eyes down! You can change your tickets for the next game 🎟", 2600); return; }
@@ -112,18 +127,34 @@ function updateClaim() {
   c.disabled = !on; c.setAttribute("aria-disabled", on ? "false" : "true");
 }
 
+// Finish the one-time 2-ticket upgrade for a seat kept from before (the server remembers its old 1 ticket).
+// Only while tickets can be changed (before Eyes Down / between games); mid-game it waits for the next between-games moment.
+let default2ServerCount = null;
+function applyDefault2(serverCount) {
+  if (serverCount != null) default2ServerCount = serverCount;
+  serverCount = default2ServerCount;
+  if (!default2Pending) return;
+  if (serverCount == null) return;
+  if (serverCount !== 1) { default2Pending = false; try { if (localStorage.getItem(DEFAULT2_FLAG) === "pending") localStorage.setItem(DEFAULT2_FLAG, "1"); } catch {} return; }
+  if (!state) return; // wait for the room state so we know whether tickets can change
+  if (state.canChangeTickets === false) return;
+  default2Pending = false; try { if (localStorage.getItem(DEFAULT2_FLAG) === "pending") localStorage.setItem(DEFAULT2_FLAG, "1"); } catch {}
+  send({ t: "tickets", count: 2 });
+}
 function handle(m) {
   if (m.t === "error") { $("err").textContent = m.msg; joined = false; $("joinScreen").hidden = false; $("gameScreen").hidden = true; if (!qs.get("room")) { room = ""; } return; }
   if (m.t === "tickets") {
     if (m.gameId != null && m.gameId !== gameId) { if (gameId != null) tv.clearDabs(); gameId = m.gameId; }
     pid = m.pid; localStorage.setItem("bingo90.pid." + room, pid);
     me.name = m.name; me.avatar = m.avatar; me.count = m.count; saveMe(); selCnt(); paintMe();
+    applyDefault2(m.tickets.length);
     syncBetweenNudge();
     tv.setTickets(m.tickets); showGame(); updateClaim(); document.body.classList.toggle("manyTk", m.tickets.length >= 2);
   } else if (m.t === "state") {
     if (m.gameId != null && m.gameId !== gameId) { if (gameId != null) tv.clearDabs(); gameId = m.gameId; }
     if (m.status === "over" && state && state.status !== "over") window.__bingoFeedback?.onGameEnd?.(); // OLL-349
     state = m; tv.stage = m.stage; tv.setCalled(m.called); renderStages(m.stage, m.status);
+    if (default2Pending) applyDefault2(null);
     paintHall(m);
     maxTickets = m.maxTickets || 6; selCnt();
     $("changeT").classList.toggle("locked", m.canChangeTickets === false);
