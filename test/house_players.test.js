@@ -23,7 +23,7 @@ test("18–30 hall, House Players rotate on New Game, step aside for humans, and
   const host = client(); await host.open; host.send({ t: "host" });
   const { code } = await host.wait(m => m.t === "hosted");
   const room = rooms.get(code);
-  const p1 = client(); await p1.open; p1.send({ t: "join", room: code, name: "Gav" });
+  const p1 = client(); await p1.open; p1.send({ t: "join", room: code, name: "Gav", owner: true, ownerPin: "4444" }); // owner phone may use plain Gav
   const s1 = await p1.wait(m => m.t === "state" && m.humanCount === 1);
   assert.ok(s1.hallCount >= 18 && s1.hallCount <= 30, "hall 18–30, got " + s1.hallCount);
   assert.equal(s1.hallCount, s1.humanCount + s1.houseCount);
@@ -50,6 +50,10 @@ test("18–30 hall, House Players rotate on New Game, step aside for humans, and
     host.send({ t: "next" }); await sleep(8);
     if (room.winners.length) { win = await host.wait(m => m.t === "win", 1500).catch(() => null); break; }
   }
+  // House Players react ~1.8–2.8s after the ball that completes their prize; on a fast box all 90 manual balls
+  // can be called before that reaction lands, so give the pending reaction time to arrive (test timing only).
+  for (let w = 0; !room.winners.length && w < 40 && room.status !== "over"; w++) await sleep(100);
+  if (!win && room.winners.length) win = await host.wait(m => m.t === "win", 1500).catch(() => null);
   assert.ok(win, "a House Player won a stage");
   assert.equal(win.isHouse, true);
   const hp = [...room.players.values()].find(p => p.pid === win.pid);

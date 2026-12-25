@@ -11,6 +11,7 @@ import { bindInviteButton } from "/js/inviteShare.js";
 import { makeDraw, generateTickets, verifyClaim, CALLS, BANTER, STAGES } from "/shared/bingo.js";
 import { setupOptionsMenu, paintCounts } from "/js/options.js";
 import { paintAutoLook } from "/js/autoDabLook.js";
+import { winnerCelebration, creditWinOnce, getProfile, ownerBits } from "/js/aoaWalletUI.js";
 
 const $ = id => document.getElementById(id);
 { const rq = (new URLSearchParams(location.search).get("room") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
@@ -162,7 +163,7 @@ $("claim").onclick = () => {
   const res = verifyClaim(tv.tickets, called, stage);
   if (!res.ok) { A.buzz(); toast("Not yet — false call! 🙈 " + BANTER.bogus, 3000); paint(); return; }
   A.fanfare(stage); aoa.playTillKaChing(stage >= 3 ? 6 : stage >= 2 ? 5 : 4); const won = stage;
-  winnerBanner(won, avatarById(me.avatar).name);
+  // Solo win: one centered card only (no duplicate top banner). JS47
   tv.flashWin(res.ticketIndex ?? 0, won);
   winOverlay({ title: won === 3 ? "FULL HOUSE!" : "BINGO! " + STAGES[won], sub: avatarById(me.avatar).name + " wins " + STAGES[won] + "! 🎉 (fun points only)", avatarImg: avatarById(me.avatar).img });
   CV.showLine($("callTxt"), BANTER["win" + won]); CV.callWin(BANTER["win" + won], won);
@@ -255,9 +256,11 @@ function onMeMsg(m) {
   else if (m.t === "win") {
     const won = m.stage;
     A.fanfare(won); aoa.playTillKaChing(won >= 3 ? 6 : won >= 2 ? 5 : 4);
-    winnerBanner(won, m.name);
-    if (m.pid === live.pid) tv.flashWin(m.ticketIndex ?? 0, won);
-    winOverlay({ title: won === 3 ? "FULL HOUSE!" : "BINGO! " + STAGES[won], sub: m.name + " wins " + STAGES[won] + "! 🎉 (fun points only)", avatarImg: avatarById(m.avatar).img });
+    const winnersS = Array.isArray(m.winners) && m.winners.length ? m.winners : [{ pid: m.pid, prize: m.prize }];
+    const iWonS = winnersS.some(w => w.pid === live.pid);
+    if (m.pid === live.pid || iWonS) tv.flashWin(m.ticketIndex ?? 0, won);
+    if (iWonS) { const w = winnersS.find(w => w.pid === live.pid); creditWinOnce(m.gameId, won, w.prize ?? m.prize ?? 0, "Bingo · " + m.stageName); }
+    winnerCelebration(m, { mine: iWonS, ms: 6000, avatarFallback: id => avatarById(id).img });
     CV.showLine($("callTxt"), m.line || BANTER["win" + won]); CV.callWin(BANTER["win" + won], won);
   }
 }
@@ -274,7 +277,7 @@ function applyDefault2(serverCount) {
 }
 function joinAsPlayer() {
   const ws = new WebSocket(wsUrl()); live.me = ws;
-  ws.onopen = () => { ws.send(JSON.stringify({ t: "join", room: live.code, name: "", avatar: me.avatar, count: me.count, pid: live.pid })); flushQueue(); };
+  ws.onopen = () => { const wpS = getProfile(); ws.send(JSON.stringify({ t: "join", room: live.code, name: wpS.hasProfile && !(/^gav(in)?$/i.test(wpS.name) && !wpS.owner) ? wpS.name : "", avatar: me.avatar, count: me.count, pid: live.pid, selfie: wpS.selfie || undefined, ...ownerBits() })); flushQueue(); };
   ws.onmessage = e => onMeMsg(JSON.parse(e.data));
   ws.onclose = () => { if (live.me === ws && live.code) setTimeout(joinAsPlayer, 1500); };
 }

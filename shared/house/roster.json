@@ -1,0 +1,741 @@
+{
+  "package": "Arcades on Acid — House Bot Accounts",
+  "version": 1,
+  "credit": "JS47",
+  "notice": "Fun chips only · zero cash-out · no real-world value. All portraits are original caricatures.",
+  "ticketCost": 100,
+  "prizeSplit": {
+    "line1": 0.2,
+    "line2": 0.3,
+    "fullHouse": 0.5
+  },
+  "prizeFloors": {
+    "line1": 250,
+    "line2": 500,
+    "fullHouse": 1500
+  },
+  "count": 36,
+  "bots": [
+    {
+      "id": "old_bo",
+      "name": "Old Bo",
+      "handle": "@BoByThePier",
+      "tagline": "Wild hair, wilder luck. Shouts 'House!' before the ball lands.",
+      "avatarPath": "avatars/old_bo.svg",
+      "preferredTickets": 6,
+      "isHouseBot": true,
+      "wallet": {
+        "funChips": 14200,
+        "startingChips": 14200,
+        "gamesPlayed": 102,
+        "line1Wins": 2,
+        "line2Wins": 6,
+        "fullHouseWins": 4,
+        "totalWon": 17844,
+        "totalSpent": 61200,
+        "funOnly": true
+      }
+    },
+    {
+      "id": "karen",
+      "name": "Karen",
+      "handle": "@KarenSeesTheManager",
+      "tagline": "Demands to see the caller. Every. Single. Game.",
+      "avatarPath": "avatars/karen.svg",
+      "preferredTickets": 3,
+      "isHouseBot": true,
+      "wallet": {
+        "funChips": 8800,
+        "startingChips": 8800,
+        "gamesPlayed": 77,
+        "line1Wins": 7,
+        "line2Wins": 3,
+        "fullHouseWins": 0,
+        "totalWon": 8918,
+        "totalSpent": 23100,
+        "funOnly": true
+      }
+    },
+    {
+      "id": "kim",
+      "name": "Kim",
+      "handle": "@KimOnTheMic",
+      "tagline": "Hall newsreader. Opens every game with a drawn-out 'frrren'.",
+      "avatarPath": "avatars/kim.svg",
+      "preferredTickets": 2,
+      "isHouseBot": true,
+      "wallet": {
+        "funChips": 11500,
+        "startingChips": 11500,
+        "gamesPlayed": 38,
+        "line1Wins": 1,
+        "line2Wins": 1,
+        "fullHouseWins": 1,
+        "totalWon": 3714,
+        "totalSpent": 7600,
+        "funOnly": true
+      }
+    },
+    {
+      "id": "prichard",
+      "name": "Prichard",
+      "handle": "@PrichardPonce",
+      "tagline": "Bow tie, monocle, and opinions about everyone's dabbing.",
+      "avatarPath": "avatars/prichard.svg",
+      "preferredTickets": 4,
+      "isHouseBot": true,
+      "wallet": {
+        "funChips": 16750,
+        "startingChips": 16750,
+        "gamesPlayed": 121,
+        "line1Wins": 4,
+        "line2Wins": 3,
+        "fullHouseWins": 4,
+        "totalWon": 16225,
+        "totalSpent": 48400,
+        "funOnly": true
+      }
+    },
+    {
+      "id": "tinfoil_terry",
+      "name": "Tinfoil Terry",
+      "handle": "@TerryFoilHat",
+      "tagline": "Foil hat on, signals blocked, numbers still coming.",
+      "avatarPath": "avatars/tinfoil_terry.svg",
+      "preferredTickets": 1,
+      "isHouseBot": true,
+      "wallet": {
+        "funChips": 3100,
+        "startingChips": 3100,
+        "gamesPlayed": 73,
+        "line1Wins": 1,
+        "line2Wins": 4,
+        "fullHouseWins": 2,
+        "totalWon": 10121,
+        "totalSpent": 7300,
+        "funOnly": true
+      }
+    },
+    {
+      "id": "gav",
+      "name": "Gaz",
+      "handle": "@GavThePlasterer",
+      "tagline": "Plasterer's hands, dabber in one, lead in the other.",
+      "avatarPath": "avatars/gav.svg",
+      "preferredTickets": 2,
+      "isHouseBot": true,
+      "wallet": {
+        "funChips": 7600,
+        "startingChips": 7600,
+        "gamesPlayed": 62,
+        "line1Wins": 2,
+        "line2Wins": 0,
+        "fullHouseWins": 0,
+        "totalWon": 1282,
+        "totalSpent": 12400,
+        "funOnly": true
+      }
+    },
+    {
+      "id": "itch",
+      "name": "Itch",
+      "handle": "@ItchTheStaffy",
+      "tagline": "Black Staffy, tan collar, steals chips and hearts.",
+      "avatarPath": "avatars/itch.svg",
+      "preferredTickets": 1,
+      "isHouseBot": true,
+      "wallet": {
+        "funChips": 2400,
+        "startingChips": 2400,
+        "gamesPlayed": 110,
+        "line1Wins": 9,
+        "line2Wins": 4,
+        "fullHouseWins": 0,
+        "totalWon": 10048,
+        "totalSpent": 11000,
+        "funOnly": true
+      }
+    },
+    {
+      "id": "doris",
+      "name": "Doris",
+      "handle": "@DorisDoubleDab",
+      "tagline": "Two dabbers, zero mercy, always a spare boiled sweet.",
+      "avatarPath": "avatars/doris.svg",
+      "preferredTickets": 4,
+      "isHouseBot": true,
+      "wallet": {
+        "funChips": 9900,
+        "startingChips": 9900,
+        "gamesPlayed": 67,
+        "line1Wins": 4,
+        "line2Wins": 0,
+        "fullHouseWins": 3,
+        "totalWon": 9202,
+        "totalSpent": 26800,
+        "funOnly": true
+      }
+    },
+    {
+      "id": "big_trev",
+      "name": "Big Trev",
+      "handle": "@BigTrevFullHouse",
+      "tagline": "Flat cap, big beard, bigger laugh when he wins.",
+      "avatarPath": "avatars/big_trev.svg",
+      "preferredTickets": 6,
+      "isHouseBot": true,
+      "wallet": {
+        "funChips": 18500,
+        "startingChips": 18500,
+        "gamesPlayed": 73,
+        "line1Wins": 5,
+        "line2Wins": 2,
+        "fullHouseWins": 0,
+        "totalWon": 5813,
+        "totalSpent": 43800,
+        "funOnly": true
+      }
+    },
+    {
+      "id": "nana_pat",
+      "name": "Nana Pat",
+      "handle": "@NanaPatCurlers",
+      "tagline": "Curlers in, glasses on, bingo wings ready.",
+      "avatarPath": "avatars/nana_pat.svg",
+      "preferredTickets": 3,
+      "isHouseBot": true,
+      "wallet": {
+        "funChips": 6400,
+        "startingChips": 6400,
+        "gamesPlayed": 113,
+        "line1Wins": 5,
+        "line2Wins": 8,
+        "fullHouseWins": 1,
+        "totalWon": 14040,
+        "totalSpent": 33900,
+        "funOnly": true
+      }
+    },
+    {
+      "id": "pier_pete",
+      "name": "Pier Pete",
+      "handle": "@PierPeteAhoy",
+      "tagline": "Sailor hat, slot machines, and a song for every number.",
+      "avatarPath": "avatars/pier_pete.svg",
+      "preferredTickets": 2,
+      "isHouseBot": true,
+      "wallet": {
+        "funChips": 5300,
+        "startingChips": 5300,
+        "gamesPlayed": 109,
+        "line1Wins": 8,
+        "line2Wins": 4,
+        "fullHouseWins": 4,
+        "totalWon": 20012,
+        "totalSpent": 21800,
+        "funOnly": true
+      }
+    },
+    {
+      "id": "chippy_chas",
+      "name": "Chippy Chas",
+      "handle": "@ChasSaltAndVinegar",
+      "tagline": "Paper hat, battered everything, dabbing between orders.",
+      "avatarPath": "avatars/chippy_chas.svg",
+      "preferredTickets": 3,
+      "isHouseBot": true,
+      "wallet": {
+        "funChips": 7200,
+        "startingChips": 7200,
+        "gamesPlayed": 15,
+        "line1Wins": 1,
+        "line2Wins": 0,
+        "fullHouseWins": 0,
+        "totalWon": 572,
+        "totalSpent": 4500,
+        "funOnly": true
+      }
+    },
+    {
+      "id": "seagull_sam",
+      "name": "Seagull Sam",
+      "handle": "@SamChipThief",
+      "tagline": "Swoops in for chips and a cheeky flutter.",
+      "avatarPath": "avatars/seagull_sam.svg",
+      "preferredTickets": 1,
+      "isHouseBot": true,
+      "wallet": {
+        "funChips": 2900,
+        "startingChips": 2900,
+        "gamesPlayed": 133,
+        "line1Wins": 13,
+        "line2Wins": 6,
+        "fullHouseWins": 2,
+        "totalWon": 15945,
+        "totalSpent": 13300,
+        "funOnly": true
+      }
+    },
+    {
+      "id": "beryl",
+      "name": "Beryl",
+      "handle": "@BerylBingoWings",
+      "tagline": "Headscarf, handbag, and a lucky troll on the table.",
+      "avatarPath": "avatars/beryl.svg",
+      "preferredTickets": 4,
+      "isHouseBot": true,
+      "wallet": {
+        "funChips": 8100,
+        "startingChips": 8100,
+        "gamesPlayed": 132,
+        "line1Wins": 12,
+        "line2Wins": 5,
+        "fullHouseWins": 6,
+        "totalWon": 22396,
+        "totalSpent": 52800,
+        "funOnly": true
+      }
+    },
+    {
+      "id": "marge",
+      "name": "Marge",
+      "handle": "@MargeKnowsBest",
+      "tagline": "Beehive hairdo, sees every number before you do.",
+      "avatarPath": "avatars/marge.svg",
+      "preferredTickets": 3,
+      "isHouseBot": true,
+      "wallet": {
+        "funChips": 10400,
+        "startingChips": 10400,
+        "gamesPlayed": 66,
+        "line1Wins": 3,
+        "line2Wins": 3,
+        "fullHouseWins": 1,
+        "totalWon": 6689,
+        "totalSpent": 19800,
+        "funOnly": true
+      }
+    },
+    {
+      "id": "arthur",
+      "name": "Arthur",
+      "handle": "@ArthurPipeDreams",
+      "tagline": "Bowler hat, pipe, been playing since the pier opened.",
+      "avatarPath": "avatars/arthur.svg",
+      "preferredTickets": 2,
+      "isHouseBot": true,
+      "wallet": {
+        "funChips": 12800,
+        "startingChips": 12800,
+        "gamesPlayed": 44,
+        "line1Wins": 1,
+        "line2Wins": 1,
+        "fullHouseWins": 2,
+        "totalWon": 7195,
+        "totalSpent": 8800,
+        "funOnly": true
+      }
+    },
+    {
+      "id": "shazza",
+      "name": "Shazza",
+      "handle": "@ShazzaShoutsHouse",
+      "tagline": "Hoops, lashes, and the loudest 'HOUSE!' on the coast.",
+      "avatarPath": "avatars/shazza.svg",
+      "preferredTickets": 5,
+      "isHouseBot": true,
+      "wallet": {
+        "funChips": 6100,
+        "startingChips": 6100,
+        "gamesPlayed": 112,
+        "line1Wins": 2,
+        "line2Wins": 4,
+        "fullHouseWins": 3,
+        "totalWon": 11222,
+        "totalSpent": 56000,
+        "funOnly": true
+      }
+    },
+    {
+      "id": "baz",
+      "name": "Baz",
+      "handle": "@BazOnTheBeers",
+      "tagline": "Tracksuit, gold chain, reckons he's due a win.",
+      "avatarPath": "avatars/baz.svg",
+      "preferredTickets": 4,
+      "isHouseBot": true,
+      "wallet": {
+        "funChips": 4700,
+        "startingChips": 4700,
+        "gamesPlayed": 118,
+        "line1Wins": 2,
+        "line2Wins": 5,
+        "fullHouseWins": 0,
+        "totalWon": 4350,
+        "totalSpent": 47200,
+        "funOnly": true
+      }
+    },
+    {
+      "id": "madge",
+      "name": "Madge",
+      "handle": "@MadgeMoansALot",
+      "tagline": "Moans about the caller, wins anyway.",
+      "avatarPath": "avatars/madge.svg",
+      "preferredTickets": 2,
+      "isHouseBot": true,
+      "wallet": {
+        "funChips": 9300,
+        "startingChips": 9300,
+        "gamesPlayed": 58,
+        "line1Wins": 6,
+        "line2Wins": 4,
+        "fullHouseWins": 1,
+        "totalWon": 11816,
+        "totalSpent": 11600,
+        "funOnly": true
+      }
+    },
+    {
+      "id": "reg",
+      "name": "Reg",
+      "handle": "@RegFromTheLegion",
+      "tagline": "Flat cap, pint in hand, never misses a Wednesday.",
+      "avatarPath": "avatars/reg.svg",
+      "preferredTickets": 3,
+      "isHouseBot": true,
+      "wallet": {
+        "funChips": 11100,
+        "startingChips": 11100,
+        "gamesPlayed": 138,
+        "line1Wins": 9,
+        "line2Wins": 7,
+        "fullHouseWins": 4,
+        "totalWon": 24282,
+        "totalSpent": 41400,
+        "funOnly": true
+      }
+    },
+    {
+      "id": "kev",
+      "name": "Kev",
+      "handle": "@KevTheDJ",
+      "tagline": "Backwards cap, shades, plays the bingo beats.",
+      "avatarPath": "avatars/kev.svg",
+      "preferredTickets": 2,
+      "isHouseBot": true,
+      "wallet": {
+        "funChips": 5800,
+        "startingChips": 5800,
+        "gamesPlayed": 30,
+        "line1Wins": 1,
+        "line2Wins": 0,
+        "fullHouseWins": 1,
+        "totalWon": 3220,
+        "totalSpent": 6000,
+        "funOnly": true
+      }
+    },
+    {
+      "id": "dot",
+      "name": "Dot",
+      "handle": "@DotSpotTheLot",
+      "tagline": "Bun hair, round specs, dots every number twice.",
+      "avatarPath": "avatars/dot.svg",
+      "preferredTickets": 3,
+      "isHouseBot": true,
+      "wallet": {
+        "funChips": 6900,
+        "startingChips": 6900,
+        "gamesPlayed": 72,
+        "line1Wins": 1,
+        "line2Wins": 3,
+        "fullHouseWins": 0,
+        "totalWon": 2392,
+        "totalSpent": 21600,
+        "funOnly": true
+      }
+    },
+    {
+      "id": "brenda",
+      "name": "Brenda",
+      "handle": "@BrendaBiscuits",
+      "tagline": "Custard creams for the table, eyes on the pot.",
+      "avatarPath": "avatars/brenda.svg",
+      "preferredTickets": 4,
+      "isHouseBot": true,
+      "wallet": {
+        "funChips": 8700,
+        "startingChips": 8700,
+        "gamesPlayed": 25,
+        "line1Wins": 2,
+        "line2Wins": 0,
+        "fullHouseWins": 0,
+        "totalWon": 1726,
+        "totalSpent": 10000,
+        "funOnly": true
+      }
+    },
+    {
+      "id": "norm",
+      "name": "Norm",
+      "handle": "@NormNormalService",
+      "tagline": "Cardigan, comb-over, quietly deadly with a dabber.",
+      "avatarPath": "avatars/norm.svg",
+      "preferredTickets": 2,
+      "isHouseBot": true,
+      "wallet": {
+        "funChips": 7500,
+        "startingChips": 7500,
+        "gamesPlayed": 81,
+        "line1Wins": 2,
+        "line2Wins": 4,
+        "fullHouseWins": 3,
+        "totalWon": 11094,
+        "totalSpent": 16200,
+        "funOnly": true
+      }
+    },
+    {
+      "id": "gladys",
+      "name": "Gladys",
+      "handle": "@GladysSunhat",
+      "tagline": "Sunhat, floral frock, slow to dab but always there.",
+      "avatarPath": "avatars/gladys.svg",
+      "preferredTickets": 3,
+      "isHouseBot": true,
+      "wallet": {
+        "funChips": 5600,
+        "startingChips": 5600,
+        "gamesPlayed": 41,
+        "line1Wins": 4,
+        "line2Wins": 1,
+        "fullHouseWins": 1,
+        "totalWon": 6772,
+        "totalSpent": 12300,
+        "funOnly": true
+      }
+    },
+    {
+      "id": "sid",
+      "name": "Sid",
+      "handle": "@SidSideshowSid",
+      "tagline": "Newsboy cap, cheeky wink, runs the hook-a-duck.",
+      "avatarPath": "avatars/sid.svg",
+      "preferredTickets": 2,
+      "isHouseBot": true,
+      "wallet": {
+        "funChips": 4200,
+        "startingChips": 4200,
+        "gamesPlayed": 137,
+        "line1Wins": 10,
+        "line2Wins": 2,
+        "fullHouseWins": 0,
+        "totalWon": 9638,
+        "totalSpent": 27400,
+        "funOnly": true
+      }
+    },
+    {
+      "id": "maureen",
+      "name": "Maureen",
+      "handle": "@MaureenMultipleLines",
+      "tagline": "Plays six tickets and still watches yours.",
+      "avatarPath": "avatars/maureen.svg",
+      "preferredTickets": 6,
+      "isHouseBot": true,
+      "wallet": {
+        "funChips": 13600,
+        "startingChips": 13600,
+        "gamesPlayed": 128,
+        "line1Wins": 14,
+        "line2Wins": 0,
+        "fullHouseWins": 3,
+        "totalWon": 21767,
+        "totalSpent": 76800,
+        "funOnly": true
+      }
+    },
+    {
+      "id": "dave",
+      "name": "Dave",
+      "handle": "@DaveDodgemsDave",
+      "tagline": "Beanie and hi-vis, runs the dodgems till bingo o'clock.",
+      "avatarPath": "avatars/dave.svg",
+      "preferredTickets": 3,
+      "isHouseBot": true,
+      "wallet": {
+        "funChips": 5100,
+        "startingChips": 5100,
+        "gamesPlayed": 28,
+        "line1Wins": 2,
+        "line2Wins": 2,
+        "fullHouseWins": 1,
+        "totalWon": 6206,
+        "totalSpent": 8400,
+        "funOnly": true
+      }
+    },
+    {
+      "id": "tricia",
+      "name": "Tricia",
+      "handle": "@TriciaTopTable",
+      "tagline": "Ponytail, party hat, always bags the top table.",
+      "avatarPath": "avatars/tricia.svg",
+      "preferredTickets": 2,
+      "isHouseBot": true,
+      "wallet": {
+        "funChips": 6700,
+        "startingChips": 6700,
+        "gamesPlayed": 74,
+        "line1Wins": 6,
+        "line2Wins": 2,
+        "fullHouseWins": 1,
+        "totalWon": 8687,
+        "totalSpent": 14800,
+        "funOnly": true
+      }
+    },
+    {
+      "id": "ron",
+      "name": "Ron",
+      "handle": "@RonRadioRon",
+      "tagline": "Trilby, handlebar tache, narrates every ball.",
+      "avatarPath": "avatars/ron.svg",
+      "preferredTickets": 4,
+      "isHouseBot": true,
+      "wallet": {
+        "funChips": 12300,
+        "startingChips": 12300,
+        "gamesPlayed": 37,
+        "line1Wins": 4,
+        "line2Wins": 1,
+        "fullHouseWins": 1,
+        "totalWon": 7753,
+        "totalSpent": 14800,
+        "funOnly": true
+      }
+    },
+    {
+      "id": "vera",
+      "name": "Vera",
+      "handle": "@VeraVeryNearly",
+      "tagline": "Always one number off, never gives up.",
+      "avatarPath": "avatars/vera.svg",
+      "preferredTickets": 2,
+      "isHouseBot": true,
+      "wallet": {
+        "funChips": 3400,
+        "startingChips": 3400,
+        "gamesPlayed": 18,
+        "line1Wins": 1,
+        "line2Wins": 1,
+        "fullHouseWins": 0,
+        "totalWon": 1724,
+        "totalSpent": 3600,
+        "funOnly": true
+      }
+    },
+    {
+      "id": "colin",
+      "name": "Colin",
+      "handle": "@ColinCoinsIt",
+      "tagline": "Bucket hat and a pocket full of 2p coins.",
+      "avatarPath": "avatars/colin.svg",
+      "preferredTickets": 3,
+      "isHouseBot": true,
+      "wallet": {
+        "funChips": 4800,
+        "startingChips": 4800,
+        "gamesPlayed": 110,
+        "line1Wins": 2,
+        "line2Wins": 1,
+        "fullHouseWins": 4,
+        "totalWon": 15222,
+        "totalSpent": 33000,
+        "funOnly": true
+      }
+    },
+    {
+      "id": "val",
+      "name": "Val",
+      "handle": "@ValVolunteers",
+      "tagline": "Pigtails at sixty, runs the raffle and the room.",
+      "avatarPath": "avatars/val.svg",
+      "preferredTickets": 4,
+      "isHouseBot": true,
+      "wallet": {
+        "funChips": 7900,
+        "startingChips": 7900,
+        "gamesPlayed": 104,
+        "line1Wins": 10,
+        "line2Wins": 4,
+        "fullHouseWins": 3,
+        "totalWon": 19171,
+        "totalSpent": 41600,
+        "funOnly": true
+      }
+    },
+    {
+      "id": "mick",
+      "name": "Mick",
+      "handle": "@MickMohawkMick",
+      "tagline": "Mohawk, piercings, punk at heart, bingo at night.",
+      "avatarPath": "avatars/mick.svg",
+      "preferredTickets": 1,
+      "isHouseBot": true,
+      "wallet": {
+        "funChips": 3700,
+        "startingChips": 3700,
+        "gamesPlayed": 35,
+        "line1Wins": 1,
+        "line2Wins": 2,
+        "fullHouseWins": 1,
+        "totalWon": 5297,
+        "totalSpent": 3500,
+        "funOnly": true
+      }
+    },
+    {
+      "id": "joan",
+      "name": "Joan",
+      "handle": "@JoanJustOneMore",
+      "tagline": "Afro curls, big glasses, 'just one more game'.",
+      "avatarPath": "avatars/joan.svg",
+      "preferredTickets": 3,
+      "isHouseBot": true,
+      "wallet": {
+        "funChips": 9100,
+        "startingChips": 9100,
+        "gamesPlayed": 104,
+        "line1Wins": 2,
+        "line2Wins": 1,
+        "fullHouseWins": 4,
+        "totalWon": 9249,
+        "totalSpent": 31200,
+        "funOnly": true
+      }
+    },
+    {
+      "id": "gerry",
+      "name": "Gerry",
+      "handle": "@GerryGoodShout",
+      "tagline": "Quiff, leather jacket, calls 'house' like a rock star.",
+      "avatarPath": "avatars/gerry.svg",
+      "preferredTickets": 5,
+      "isHouseBot": true,
+      "wallet": {
+        "funChips": 10800,
+        "startingChips": 10800,
+        "gamesPlayed": 101,
+        "line1Wins": 10,
+        "line2Wins": 0,
+        "fullHouseWins": 3,
+        "totalWon": 11833,
+        "totalSpent": 50500,
+        "funOnly": true
+      }
+    }
+  ],
+  "note": "House bot named plain Gav in the source roster is shown as Gaz: plain Gav/Gavin is reserved for the owner."
+}

@@ -5,6 +5,7 @@ import * as A from "/js/audio.js?v=spk1";
 import * as CV from "/js/caller-voice.js?v=spk1"; // OLL-355 British caller voice + crowd call-and-response (synth only)
 import { winOverlay, toast, hintOnce, winnerBanner } from "/js/fx.js";
 import { AVATARS, avatarById } from "/shared/avatars.js";
+import { winnerCelebration } from "/js/aoaWalletUI.js";
 import { STAGES, BANTER } from "/shared/bingo.js";
 import { bindInviteButton } from "/js/inviteShare.js";
 
@@ -97,7 +98,7 @@ function renderPlayers(players) {
   const chips = [];
   for (const p of shown) {
     const a = avatarById(p.avatar), b = document.createElement("span");
-    b.className = "badge" + (p.online ? "" : " off"); b.innerHTML = '<img alt="" src="' + a.img + '"><span></span>';
+    b.className = "badge" + (p.online ? "" : " off"); b.innerHTML = '<img alt="" src="' + (p.avatarSrc || a.img) + '"><span></span>';
     b.lastChild.textContent = p.name + " ×" + (p.count || 1) + (p.waiting ? " 😠 next game" : ""); if (p.waiting) b.classList.add("waitingNext"); b.title = (p.count || 1) + " ticket" + (p.count === 1 ? "" : "s"); el.appendChild(b);
     chips.push(b);
   }
@@ -134,6 +135,7 @@ function showBall(n) {
   b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop");
 }
 function handle(m) {
+  if (m.t === "state" && window.__aoaPaintPot) window.__aoaPaintPot(m);
   if (m.t === "hosted") { code = m.code; sessionStorage.setItem("bingo90.room", code); paintQR(); }
   else if (m.t === "state") {
     const first = !state; state = m;
@@ -167,8 +169,7 @@ function handle(m) {
     { const winText = m.line + " " + m.name + " wins " + m.stageName + "!" + (m.stage === 1 ? " " + BANTER.line2 : m.stage === 2 ? " " + BANTER.full : "");
       // OLL-355: spoken winner announcement + pub crowd cheer/clap burst (bigger on Full House).
       CV.showLine($("bubble"), winText); CV.callWin(winText, m.stage); }
-    winnerBanner(m.stage, m.name + " wins " + m.stageName + "!");
-    winOverlay({ title: m.stage === 3 ? "FULL HOUSE!" : "BINGO! " + m.stageName, sub: m.name + " wins " + m.stageName + "! 🎉 (fun points only)", avatarImg: avatarById(m.avatar).img });
+    winnerCelebration(m, { ms: 6500, avatarFallback: id => avatarById(id).img });
   }
 }
 
@@ -229,3 +230,41 @@ CV.mountCallerToggle($("bingoVolSlot").parentElement); // OLL-355 caller voice O
     wasPlaying = playing;
   }, 400);
 })();
+
+// ---- Live pot + prizes (Acid Wallet fun chips) and House Player count dial (25 Dec 2026, JS47) ----
+{
+  const fmt = n => Math.round(Number(n) || 0).toLocaleString("en-GB");
+  const pot = document.createElement("div"); pot.id = "potBoard"; pot.dataset.testid = "pot-board";
+  pot.style.cssText = "margin:6px auto 2px;padding:6px 10px;border-radius:14px;background:linear-gradient(160deg,#1b1240,#0d1f3d);border:3px solid #ffd23f;color:#fff;text-align:center;font:800 14px/1.25 system-ui,sans-serif;max-width:100%;box-sizing:border-box";
+  const join = document.querySelector(".join"); join.insertBefore(pot, join.querySelector(".players"));
+  const qrImg = document.querySelector(".qrCard img"); if (qrImg) qrImg.style.maxHeight = "24vmin";
+  // House Player avatar strip: the hall list can be squeezed out under the QR + pot, so show the bots here.
+  const botStrip = m => {
+    const hs = (m.players || []).filter(p => p.isHouse);
+    if (!hs.length) return "";
+    const shown = hs.slice(0, 12);
+    return '<div data-testid="house-bot-strip" style="display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin-top:5px">' +
+      shown.map(p => '<span title="' + String(p.name).replace(/"/g, "") + '" style="display:inline-flex;flex-direction:column;align-items:center;width:44px"><img alt="" src="' + (p.avatarSrc || "/avatars/house/" + p.avatar + ".svg") + '" style="width:34px;height:34px;border-radius:50%;background:#fff;border:2px solid #ffd23f"><span style="font-size:9px;max-width:44px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + String(p.name).replace(/</g, "") + "</span></span>").join("") +
+      (hs.length > shown.length ? '<span style="align-self:center;font-size:12px;color:#ffd23f">+' + (hs.length - shown.length) + "</span>" : "") + "</div>";
+  };
+  const paintPot = m => {
+    if (m.pot == null) return;
+    const pr = m.prizes || {};
+    pot.innerHTML = '<div style="font-size:clamp(16px,2.2vw,24px);color:#ffd23f">🏆 POT 🪙 ' + fmt(m.pot) + ' fun chips' + (m.locked ? "" : ' <small style="opacity:.75">(so far)</small>') + '</div>' +
+      '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;font-size:clamp(12px,1.4vw,16px)"><span>1 Line ' + fmt(pr.line1) + '</span><span>· 2 Lines ' + fmt(pr.line2) + '</span><span>· Full House ' + fmt(pr.fullHouse) + '</span></div>' +
+      '<div style="font-size:11px;opacity:.75">🎟 100 chips a ticket · fun chips only</div>' + botStrip(m);
+  };
+  // House Player count dial in Host Settings (lobby controls)
+  const drawer = document.getElementById("drawer");
+  const box = document.createElement("div"); box.id = "houseDial";
+  box.innerHTML = '<h3>House Players</h3><div class="maxPick" id="housePick"></div><p class="small" id="houseNote">Auto = classic 18–30 hall. Pick a fixed number (0–36) so a solo player or small table gets a lively full-pot game. Changes apply between games.</p>';
+  const anchor = drawer.querySelector("#maxPick").parentNode === drawer ? drawer.querySelector("#maxNote") : drawer.querySelector("#maxNote");
+  anchor.after(box);
+  const pick = box.querySelector("#housePick");
+  for (const v of ["auto", 0, 6, 12, 18, 24, 30, 36]) {
+    const b = document.createElement("button"); b.className = "btn mx hp"; b.dataset.h = v; b.textContent = v === "auto" ? "Auto" : v;
+    b.onclick = () => send({ t: "housebots", count: v === "auto" ? null : v });
+    pick.appendChild(b);
+  }
+  window.__aoaPaintPot = m => { paintPot(m); pick.querySelectorAll(".hp").forEach(b => b.classList.toggle("sel", m.houseBots == null ? b.dataset.h === "auto" : +b.dataset.h === m.houseBots)); };
+}

@@ -8,6 +8,7 @@ import { paintAutoLook } from "/js/autoDabLook.js";
 import { STAGES, BANTER } from "/shared/bingo.js";
 import { setupOptionsMenu, paintCounts } from "/js/options.js";
 import { bindInviteButton } from "/js/inviteShare.js";
+import { mountJoinWallet, mountGameWallet, paintGameWallet, winnerCelebration, creditWinOnce, getProfile, ownerBits, isReservedOwnerName, RESERVED_NAME_MSG } from "/js/aoaWalletUI.js";
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -90,13 +91,16 @@ selNames(); selAv(); selCnt();
 $("joinBtn").onclick = () => {
   A.unlock();
   if (!room) { room = $("codeIn").value.trim().toUpperCase(); if (room.length !== 4) { $("err").textContent = "Type the 4 letters shown on the TV"; return; } pid = localStorage.getItem("bingo90.pid." + room); }
+  const wpNow = getProfile();
+  if (wpNow.hasProfile && (!me.name || me.name === avatarById(me.avatar).name)) me.name = wpNow.name;
   if (!me.name) me.name = avatarById(me.avatar).name;
+  if (isReservedOwnerName(me.name) && !wpNow.owner) { $("err").textContent = RESERVED_NAME_MSG; walletUI.openEditor(); walletUI.showError(RESERVED_NAME_MSG); return; }
   saveMe(); connect();
 };
 
 function connect() {
   ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
-  ws.onopen = () => ws.send(JSON.stringify({ t: "join", room, name: me.name, avatar: me.avatar, count: me.count, pid }));
+  ws.onopen = () => { const wp = getProfile(); ws.send(JSON.stringify({ t: "join", room, name: me.name, avatar: me.avatar, count: me.count, pid, selfie: wp.selfie || undefined, walletSprite: wp.sprite, ...ownerBits() })); };
   ws.onmessage = e => handle(JSON.parse(e.data));
   ws.onclose = () => { if (joined) setTimeout(connect, 1500); };
 }
@@ -109,7 +113,7 @@ function showGame() {
   try { navigator.wakeLock && navigator.wakeLock.request("screen").catch(() => {}); } catch {}
   hintOnce("dab", "Tap a number to dab it — tap again to undo");
 }
-function paintMe() { const a = avatarById(me.avatar); $("me").querySelector("img").src = a.img; $("me").lastChild.textContent = me.name; }
+function paintMe() { const a = avatarById(me.avatar); const wp = getProfile(); const img = $("me").querySelector("img"); img.src = wp.selfie || a.img; img.style.imageRendering = wp.selfie ? "pixelated" : ""; $("me").lastChild.textContent = me.name; paintGameWallet(); }
 function renderStages(stage, status) {
   const el = $("stages"); el.innerHTML = "";
   [1, 2, 3].forEach((s, i) => {
@@ -142,7 +146,7 @@ function applyDefault2(serverCount) {
   send({ t: "tickets", count: 2 });
 }
 function handle(m) {
-  if (m.t === "error") { $("err").textContent = m.msg; joined = false; $("joinScreen").hidden = false; $("gameScreen").hidden = true; if (!qs.get("room")) { room = ""; } return; }
+  if (m.t === "error") { $("err").textContent = m.msg; if (m.code === "reserved_name") { walletUI.openEditor(); walletUI.showError(m.msg); } joined = false; $("joinScreen").hidden = false; $("gameScreen").hidden = true; if (!qs.get("room")) { room = ""; } return; }
   if (m.t === "tickets") {
     if (m.gameId != null && m.gameId !== gameId) { if (gameId != null) tv.clearDabs(); gameId = m.gameId; }
     pid = m.pid; localStorage.setItem("bingo90.pid." + room, pid);
@@ -172,9 +176,11 @@ function handle(m) {
   else if (m.t === "win") {
     A.fanfare(m.stage); aoa.playTillKaChing(m.stage >= 3 ? 6 : m.stage >= 2 ? 5 : 4);
     const mine = m.pid === pid;
-    winnerBanner(m.stage, mine ? "Well done " + m.name + "!" : m.name);
-    if (mine) tv.flashWin(m.ticketIndex ?? 0, m.stage);
-    winOverlay({ title: mine ? "YOU WIN! " + m.stageName : "BINGO! " + m.stageName, sub: (mine ? "Well done " + m.name + "!" : m.name + " wins " + m.stageName) + " 🎉", avatarImg: avatarById(m.avatar).img, ms: 4500 });
+    const winners = Array.isArray(m.winners) && m.winners.length ? m.winners : [{ pid: m.pid, prize: m.prize }];
+    const iWon = winners.some(w => w.pid === pid);
+    if (iWon) tv.flashWin(m.ticketIndex ?? 0, m.stage);
+    if (iWon) { const w = winners.find(w => w.pid === pid); creditWinOnce(m.gameId ?? gameId, m.stage, w.prize ?? m.prize ?? 0, "Bingo · " + m.stageName); }
+    winnerCelebration(m, { mine: iWon, ms: 6000, avatarFallback: id => avatarById(id).img });
   }
 }
 const HALL_HOST = "#gameScreen .bar";
@@ -211,7 +217,7 @@ $("claim").onclick = () => {
 window.__bingoPhone = { tv, get state() { return state; }, get pid() { return pid; } };
 // OLL-346: an invite link /ticket?room=XXXX drops straight onto a live ticket — no code entry, no name/avatar wall.
 // New arrivals send no name, so the server seats them as "Player N" (never "You"); a phone that already sat here rejoins its seat.
-if (room) { $("joinScreen").hidden = true; if (!pid) me.name = ""; connect(); }
+if (room) { $("joinScreen").hidden = true; if (!pid) me.name = ""; const wpAuto = getProfile(); if (wpAuto.hasProfile && !(isReservedOwnerName(wpAuto.name) && !wpAuto.owner)) me.name = wpAuto.name; else if (wpAuto.hasProfile) $("joinScreen").hidden = false; if ($("joinScreen").hidden) connect(); }
 
 // One-tap Invite Friend: shares this room's ticket join link with mates.
 bindInviteButton($("inviteFriend"), "Seaside 90-Ball Bingo", () => (room ? location.origin + "/ticket?room=" + room : ""));
@@ -230,3 +236,34 @@ function paintWaiting() {
   el.hidden = !mine;
   $("tickets").classList.toggle("waitingNext", mine);
 }
+
+// ---- Acid Wallet profile pickup (25 Dec 2026, JS47) ----
+const walletUI = mountJoinWallet({
+  host: $("joinScreen").querySelector("h2"),
+  nameInput: $("nameIn"),
+  onSaved(p) { me.name = p.name; if (!p.selfie && p.sprite) { /* cast sprite choice stays local to the wallet */ } saveMe(); $("err").textContent = ""; },
+});
+{
+  const wp = getProfile();
+  if (wp.hasProfile) { me.name = wp.name; $("nameIn").value = wp.name; selNames(); }
+  mountGameWallet(document.querySelector("#gameScreen .bar"), () => {
+    // Switch player: back to the join card editor; the seat stays, the new name is sent on save.
+    $("gameScreen").hidden = true; $("joinScreen").hidden = false; walletUI.openEditor();
+    const back = document.createElement("button");
+  });
+  // If a saved profile is the reserved owner name on a non-owner phone, ask to add to it.
+  if (wp.hasProfile && isReservedOwnerName(wp.name) && !wp.owner) { walletUI.openEditor(); walletUI.showError(RESERVED_NAME_MSG); }
+}
+// Returning wallet profile on an invite link: send the saved name instead of arriving as "Player N".
+{
+  const wp = getProfile();
+  if (room && wp.hasProfile && !(isReservedOwnerName(wp.name) && !wp.owner)) { me.name = wp.name; }
+  else if (room && wp.hasProfile) { $("joinScreen").hidden = false; }
+}
+// After switching player, saving sends a rename if already seated.
+document.addEventListener("click", e => {
+  if (e.target && e.target.id === "wcSave") setTimeout(() => {
+    const wp = getProfile();
+    if (joined && wp.hasProfile) { me.name = wp.name; saveMe(); send({ t: "rename", name: wp.name, selfie: wp.selfie || null, ...ownerBits() }); $("joinScreen").hidden = true; $("gameScreen").hidden = false; paintMe(); }
+  }, 0);
+});
