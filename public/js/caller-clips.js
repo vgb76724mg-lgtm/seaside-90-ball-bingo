@@ -6,7 +6,7 @@ const BASE = "/sfx/caller/";
 export const CALLER_CLIPS = {
   eyes_down: "eyes_down.mp3", off_we_go: "off_we_go.mp3",
   ball_4: "ball_4.mp3", ball_5: "ball_5.mp3", ball_7: "ball_7.mp3", ball_8: "ball_8.mp3", ball_11: "ball_11.mp3", ball_22: "ball_22.mp3",
-  line: "line.mp3", two_lines: "two_lines.mp3", house: "house.mp3", bingo: "bingo.mp3", here: "here.mp3",
+  line: "line.mp3", two_lines: "two_lines.mp3", house: "house.mp3", bingo: "bingo.mp3", here: "here.mp3", tickets: "tickets.mp3",
 };
 export const BALL_CLIPS = { 4: "ball_4", 5: "ball_5", 7: "ball_7", 8: "ball_8", 11: "ball_11", 22: "ball_22" };
 
@@ -89,3 +89,8 @@ export function preloadCallerClips() {
   try { for (const f of Object.values(CALLER_CLIPS)) { const a = new Audio(); a.preload = "auto"; a.src = BASE + f; } } catch {}
 }
 if (typeof window !== "undefined") window.__bingoCaller = { playEyesDown, playCallerClip, playOpener, playBallCall, playWinCall, stopCallerClip, CALLER_CLIPS };
+
+// Between-games seaside ticket shout: just "TICKETS!" (25 Dec 2026, JS47).
+export function playTicketsCall() {
+  return playCallerClip("tickets");
+}

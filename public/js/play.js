@@ -1,3 +1,4 @@
+import { playTicketsCall } from "/js/caller-clips.js";
 import "/js/freePill.js"; // OLL-345: FREE PLAY pill auto-hides after 30 min of play
 import { aoa, addFairgroundControl, mountBingoVolumePill } from "/js/aoaBingo.js?v=spk1";
 import { Drum, ballColour } from "/js/drum.js";
@@ -142,7 +143,7 @@ function syncBetweenNudge() {
     setTimeout(() => {
       const wb = $("winnerBanner");
       const wait = 7600;
-      setTimeout(() => { if (!n.hidden) n.scrollIntoView({ behavior: "smooth", block: "center" }); }, wait);
+      setTimeout(() => { if (!n.hidden) { n.scrollIntoView({ behavior: "smooth", block: "center" }); playTicketsCall(); } }, wait);
     }, 0);
   }
   if (!over) nudgeWasShown = false;
