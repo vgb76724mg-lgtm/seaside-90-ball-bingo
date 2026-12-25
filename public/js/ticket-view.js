@@ -8,6 +8,7 @@ const INKS = ["#ff2e88", "#ff2e88", "#7b2cff", "#0094ff"];
 export class TicketView {
   constructor(el, { onDab } = {}) {
     this.el = el; this.tickets = []; this.dabbed = new Set(); this.called = new Set(); this.calledList = []; this.autoDab = false;
+    this._autoTimer = null; this._lastCallAt = 0; this._callGapMs = 6300; this._explicitGapMs = 0;
     this.onDab = onDab; this.onUndab = null; this.onChange = null; this.stage = 1; this.history = []; this.erased = new Set();
     this.opts = { autoSort: false, togo: true, big: false, lastCalled: true };
     this.page = 0; this.pages = 1; this.perPage = 99; this.mode = "normal"; this.fit = false;
@@ -22,13 +23,54 @@ export class TicketView {
     if (changed) this.page = 0;
     this.render();
   }
+  setCallInterval(ms) { this._explicitGapMs = ms > 0 ? ms : 0; }
+  _autoDabOne(n) {
+    if (n == null || !this.autoDab || !this.called.has(n) || this.erased.has(n) || this.dabbed.has(n)) return false;
+    let hit = false;
+    for (const t of this.tickets) for (const v of t.flat()) if (v === n) hit = true;
+    if (!hit) return false;
+    this.dabbed.add(n);
+    return true;
+  }
   setCalled(called) {
+    const prevLen = this.calledList.length;
+    const now = Date.now();
+    if (called.length === prevLen + 1 && this._lastCallAt) {
+      const dt = now - this._lastCallAt;
+      if (dt >= 2000 && dt <= 15000) this._callGapMs = Math.round(this._callGapMs * 0.4 + dt * 0.6);
+    }
+    if (called.length > prevLen) this._lastCallAt = now;
+    if (called.length === 0) { clearTimeout(this._autoTimer); this._autoTimer = null; this._lastCallAt = 0; }
     this.calledList = [...called];
     this.called = new Set(called);
-    if (this.autoDab) for (const t of this.tickets) for (const n of t.flat()) if (n != null && this.called.has(n) && !this.erased.has(n)) this.dabbed.add(n);
+    const isSingleNewBall = called.length === prevLen + 1 && called.length > 0;
+    const latest = isSingleNewBall ? called[called.length - 1] : null;
+    if (this.autoDab) {
+      for (const t of this.tickets) for (const n of t.flat()) {
+        if (n != null && this.called.has(n) && !this.erased.has(n) && n !== latest) this.dabbed.add(n);
+      }
+      clearTimeout(this._autoTimer); this._autoTimer = null;
+      if (latest != null && !this.dabbed.has(latest) && !this.erased.has(latest)) {
+        const gap = this._explicitGapMs || this._callGapMs || 6300;
+        const delayMs = Math.max(1400, Math.min(gap - 1000, Math.round(gap * 0.82)));
+        this._autoTimer = setTimeout(() => {
+          this._autoTimer = null;
+          if (this._autoDabOne(latest)) this.refresh();
+        }, delayMs);
+      }
+    } else {
+      clearTimeout(this._autoTimer); this._autoTimer = null;
+    }
     this.refresh();
   }
-  setAuto(on) { this.autoDab = on; this.setCalled([...this.called]); }
+  setAuto(on) {
+    this.autoDab = on;
+    clearTimeout(this._autoTimer); this._autoTimer = null;
+    if (on) {
+      for (const t of this.tickets) for (const n of t.flat()) if (n != null && this.called.has(n) && !this.erased.has(n)) this.dabbed.add(n);
+    }
+    this.refresh();
+  }
   togo(ti) { return ticketToGo(this.tickets[ti], this.called, this.stage); }
   /** Display order of original ticket indices. */
   order() {

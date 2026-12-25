@@ -115,7 +115,7 @@ $("start").onclick = () => { A.unlock(); if (status !== "waiting") return; if (l
 $("next").onclick = () => { A.unlock(); if (live.on !== false) { liveSend({ t: "next" }); return; } clearTimeout(timer); nextBall(); };
 $("newgame").onclick = () => { aoa.playTokenDrop(); if (live.on !== false) { liveSend({ t: "newgame" }); return; } newGame(); };
 $("callerImg").onclick = () => { caller = AVATARS[(AVATARS.findIndex(a => a.id === caller) + 1) % AVATARS.length].id; if (live.on) liveSend({ t: "caller", caller }); paint(); };
-document.querySelectorAll(".spd").forEach(b => b.onclick = () => { me.speed = +b.dataset.speed; save(); if (live.on) liveSend({ t: "speed", speed: SPEED_NAMES[me.speed] }); paint(); schedule(); });
+document.querySelectorAll(".spd").forEach(b => b.onclick = () => { me.speed = +b.dataset.speed; tv.setCallInterval(me.speed); save(); if (live.on) liveSend({ t: "speed", speed: SPEED_NAMES[me.speed] }); paint(); schedule(); });
 // Ticket count (pills 1–6 and the between-games − / + nudge). Between games (status "over") the finished game stays on screen
 // and the nudge stays usable until ▶ New Game; offline solo swaps in fresh tickets for the new count without resetting.
 function setTicketCount(c) {
@@ -199,7 +199,7 @@ if (ap) { for (const a of AVATARS) { const b = document.createElement("button");
 document.querySelectorAll("[data-vol]").forEach(inp => { inp.value = Math.round(A.settings[inp.dataset.vol] * 100); inp.oninput = () => { A.settings[inp.dataset.vol] = inp.value / 100; A.saveSettings(); }; });
 $("musicToggle").onclick = () => { if (A.musicPlaying()) A.stopMusic(); else A.startMusic(); $("musicToggle").textContent = "Music: " + (A.musicPlaying() ? "on" : "off"); };
 A.loadVoiceSlots();
-tv.autoDab = me.auto;
+tv.autoDab = me.auto; tv.setCallInterval(me.speed);
 let opts = null;
 function flashAuto() { $("auto").classList.toggle("flashFull", !!(opts && opts.flashAuto && called && called.length && tv.allDabbed())); }
 tv.onChange = () => flashAuto();
