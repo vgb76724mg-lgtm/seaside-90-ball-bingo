@@ -6,6 +6,7 @@ import { winOverlay, toast, hintOnce, winnerBanner } from "/js/fx.js";
 import { AVATARS, avatarById } from "/shared/avatars.js";
 import { paintAutoLook } from "/js/autoDabLook.js";
 import { STAGES, BANTER } from "/shared/bingo.js";
+import { handleFalseCallBeat, quietFalseCallToast } from "/js/false-call.js?v=fc1";
 import { setupOptionsMenu, paintCounts } from "/js/options.js";
 import { bindInviteButton } from "/js/inviteShare.js";
 import { mountJoinWallet, mountGameWallet, paintGameWallet, winnerCelebration, creditWinOnce, getProfile, ownerBits, isReservedOwnerName, RESERVED_NAME_MSG } from "/js/aoaWalletUI.js";
@@ -171,7 +172,12 @@ function handle(m) {
   } else if (m.t === "ball") { setBall(m.n, true); $("callTxt").textContent = m.call; if (navigator.vibrate) try { navigator.vibrate(60); } catch {} }
   else if (m.t === "eyesdown") { $("callTxt").textContent = m.line; }
   else if (m.t === "count_result") { if (!m.ok) { toast(m.msg, 2800); selCnt(); } else if (m.nextGame) toast("Fresh tickets for the next game ✔", 1800); }
-  else if (m.t === "claim_result" && !m.ok) { A.buzz(); toast(m.msg === BANTER.bogus ? "Not yet — false call! 🙈 " + m.msg : m.msg, 3000); }
+  else if (m.t === "claim_result" && !m.ok) {
+    if (m.falseCall) return; // the hall-wide FALSE CALL banner + crowd lap covers it (no duplicate toast)
+    if (m.quiet) { quietFalseCallToast(toast, m.msg); return; }
+    A.buzz(); toast(m.msg === BANTER.bogus ? "Not yet — false call! 🙈 " + m.msg : m.msg, 3000);
+  }
+  else if (m.t === "falsecall") { handleFalseCallBeat(m, { eyesDownSound: false }); } // phones hear the crowd lap; the TV calls "Eyes down!"
   else if (m.t === "freshstart") { toast("📲 " + m.name + " joined — fresh game, new tickets for everyone!", 3200); }
   else if (m.t === "win") {
     A.fanfare(m.stage); aoa.playTillKaChing(m.stage >= 3 ? 6 : m.stage >= 2 ? 5 : 4);
@@ -212,7 +218,7 @@ $("undo").onclick = () => { A.unlock(); if (!tv.undoLast()) toast("Nothing to un
 $("claim").onclick = () => {
   A.unlock();
   if (!claimGameOn()) { toast(state && state.status === "over" ? "That game's finished — wait for the host to start the next one 🎟" : "Hold on — the game starts when the host presses Eyes Down! 🎱", 2200); return; }
-  send({ t: "claim", stage: state ? state.stage : undefined }); toast("Claim sent — the caller's checking…", 1500);
+  send({ t: "claim", stage: state ? state.stage : undefined });
 };
 window.__bingoPhone = { tv, get state() { return state; }, get pid() { return pid; } };
 // OLL-346: an invite link /ticket?room=XXXX drops straight onto a live ticket — no code entry, no name/avatar wall.

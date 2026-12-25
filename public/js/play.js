@@ -12,6 +12,7 @@ import { makeDraw, generateTickets, verifyClaim, CALLS, BANTER, STAGES } from "/
 import { setupOptionsMenu, paintCounts } from "/js/options.js";
 import { paintAutoLook } from "/js/autoDabLook.js";
 import { winnerCelebration, creditWinOnce, getProfile, ownerBits } from "/js/aoaWalletUI.js";
+import { handleFalseCallBeat, quietFalseCallToast, mountFalseCallDials, loadFalseCallCfg, nextBanter } from "/js/false-call.js?v=fc1";
 
 const $ = id => document.getElementById(id);
 { const rq = (new URLSearchParams(location.search).get("room") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
@@ -45,7 +46,7 @@ tv.onUndab = () => A.erase();
 const save = () => localStorage.setItem("bingo90.solo", JSON.stringify(me));
 
 function newGame() {
-  clearTimeout(timer); draw = makeDraw(); called = []; stage = 1; status = "waiting";
+  clearTimeout(timer); offlineClearFC(); offlineFC.count = 0; offlineFC.last = 0; draw = makeDraw(); called = []; stage = 1; status = "waiting";
   tv.stage = 1; tv.clearDabs(); tv.setTickets(generateTickets(me.count)); tv.setCalled([]);
   drum.setCalled([]); setBall(null); paint(); CV.stopCaller(); CV.showLine($("callTxt"), "Pick your tickets, then press Eyes Down!");
 }
@@ -151,6 +152,28 @@ function syncBetweenNudge() {
 }
 $("auto").onclick = () => { me.auto = !me.auto; save(); tv.setAuto(me.auto); paint(); };
 $("undo").onclick = () => { if (!tv.undoLast()) toast("Nothing to undo yet", 1200); };
+// ---- Offline solo fallback: same snappy false-call moment, run locally (JS47) ----
+const offlineFC = { count: 0, last: 0, timers: [], pausedUntil: 0, active: false };
+function offlineClearFC() { offlineFC.timers.forEach(clearTimeout); offlineFC.timers = []; offlineFC.active = false; }
+function offlineFalseCall() {
+  const cfg = loadFalseCallCfg();
+  if (offlineFC.last && Date.now() - offlineFC.last < cfg.cooldownMs) { quietFalseCallToast(toast, "Not yet — check your numbers 🙈"); return; }
+  offlineFC.last = Date.now(); offlineFC.count++;
+  const revealName = offlineFC.count >= 2;
+  const paused = !!cfg.pauseOn, pauseMs = paused ? cfg.pauseMs : 0;
+  const base = { t: "falsecall", revealName, falseCallCount: offlineFC.count, name: revealName ? avatarById(me.avatar).name : undefined, pauseMs, paused, eyesDownResume: cfg.eyesDownResume };
+  if (paused) {
+    clearTimeout(timer);
+    offlineFC.pausedUntil = Date.now() + pauseMs; offlineFC.active = true;
+    if (me.speed) timer = setTimeout(nextBall, pauseMs + me.speed); // slight pause, then the normal gap to the next ball
+  }
+  handleFalseCallBeat({ ...base, beat: "false_call" }, { eyesDownSound: true });
+  if (!paused) return;
+  offlineFC.timers.push(setTimeout(() => {
+    offlineFC.timers = []; if (!offlineFC.active) return; offlineFC.active = false;
+    if (status === "playing") handleFalseCallBeat({ ...base, beat: "false_call_resume" }, { eyesDownSound: true });
+  }, pauseMs));
+}
 // Claim / Bingo works for the whole live game (24 Dec 2026, JS47): enabled from Eyes Down until Full House ends,
 // disabled only before the game starts and after it ends. The glow still shows when a real win is on the cards.
 function claimGameOn() { return status === "playing" || (status === "waiting" && called && called.length > 0); }
@@ -159,9 +182,10 @@ $("claim").onclick = () => {
   A.unlock();
   if (!claimGameOn()) { toast(status === "over" ? "That game's finished — press ▶ New Game for the next one 🎟" : "Hold on — press ▶ Eyes Down! to start the game 🎱", 2200); return; }
   if (status !== "playing") status = "playing";
-  if (live.on !== false) { liveSendMe({ t: "claim", stage }); toast("Claim sent — the caller's checking…", 1500); return; }
+  if (live.on !== false) { liveSendMe({ t: "claim", stage }); return; }
   const res = verifyClaim(tv.tickets, called, stage);
-  if (!res.ok) { A.buzz(); toast("Not yet — false call! 🙈 " + BANTER.bogus, 3000); paint(); return; }
+  if (!res.ok) { offlineFalseCall(); paint(); return; }
+  if (offlineFC.active) { offlineClearFC(); handleFalseCallBeat({ beat: "cancel" }); }
   A.fanfare(stage); aoa.playTillKaChing(stage >= 3 ? 6 : stage >= 2 ? 5 : 4); const won = stage;
   // Solo win: one centered card only (no duplicate top banner). JS47
   tv.flashWin(res.ticketIndex ?? 0, won);
@@ -252,7 +276,12 @@ function onMeMsg(m) {
   } else if (m.t === "ball") { showLiveBall(m.n); }
   else if (m.t === "freshstart") { toast("📲 " + m.name + " joined — fresh game, new tickets for everyone!", 3200); }
   else if (m.t === "count_result") { if (!m.ok) toast(m.msg, 2800); }
-  else if (m.t === "claim_result" && !m.ok) { A.buzz(); toast(m.msg === BANTER.bogus ? "Not yet — false call! 🙈 " + m.msg : m.msg, 3000); }
+  else if (m.t === "claim_result" && !m.ok) {
+    if (m.falseCall) return; // hall-wide FALSE CALL banner + crowd lap covers it
+    if (m.quiet) { quietFalseCallToast(toast, m.msg); return; }
+    A.buzz(); toast(m.msg === BANTER.bogus ? "Not yet — false call! 🙈 " + m.msg : m.msg, 3000);
+  }
+  else if (m.t === "falsecall") { handleFalseCallBeat(m, { eyesDownSound: true }); }
   else if (m.t === "win") {
     const won = m.stage;
     A.fanfare(won); aoa.playTillKaChing(won >= 3 ? 6 : won >= 2 ? 5 : 4);
@@ -284,7 +313,7 @@ function joinAsPlayer() {
 function connectHost() {
   const saved = ssGet("bingo90.soloRoom") || "";
   const ws = new WebSocket(wsUrl()); live.host = ws;
-  ws.onopen = () => { ws.send(JSON.stringify({ t: "host", room: saved || undefined })); if (SPEED_NAMES[me.speed] !== "slow") live.queue.push(["host", { t: "speed", speed: SPEED_NAMES[me.speed] }]); flushQueue(); };
+  ws.onopen = () => { ws.send(JSON.stringify({ t: "host", room: saved || undefined })); live.queue.push(["host", { t: "falsecallcfg", cfg: loadFalseCallCfg() }]); if (SPEED_NAMES[me.speed] !== "slow") live.queue.push(["host", { t: "speed", speed: SPEED_NAMES[me.speed] }]); flushQueue(); };
   ws.onmessage = e => onHostMsg(JSON.parse(e.data));
   ws.onclose = () => { if (live.host === ws) setTimeout(connectHost, 1500); };
   ws.onerror = () => {};
@@ -292,3 +321,6 @@ function connectHost() {
 // If the server can't be reached in 4s, fall back to the old in-browser solo game (Invite then opens /play).
 setTimeout(() => { if (live.on === null) { live.on = false; live.queue = []; schedule(); paint(); } }, 4000);
 connectHost();
+
+// Owner dials for the false-call moment (Solo sound settings, behind the Owner PIN); synced to the live solo room.
+mountFalseCallDials(document.querySelector(".psettings"), { sendCfg: cfg => liveSend({ t: "falsecallcfg", cfg }), isOwner: () => { try { return !!getProfile().owner; } catch { return false; } } });

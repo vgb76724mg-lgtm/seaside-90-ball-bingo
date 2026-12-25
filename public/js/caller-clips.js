@@ -78,8 +78,14 @@ export function playWinCall(stage) {
   return playCallerClip(shuffleBag("win" + stage, set));
 }
 
+// False-call resume (25 Dec 2026, JS47): the real Great Yarmouth "Eyes down" clip as the hall snaps back into play.
+export function playEyesDown() {
+  if (voiceSlots && voiceSlots.eyesDown) return false; // a custom host voice slot wins
+  return playCallerClip("eyes_down");
+}
+
 // Warm the cache so the first call isn't late (no playback).
 export function preloadCallerClips() {
   try { for (const f of Object.values(CALLER_CLIPS)) { const a = new Audio(); a.preload = "auto"; a.src = BASE + f; } } catch {}
 }
-if (typeof window !== "undefined") window.__bingoCaller = { playCallerClip, playOpener, playBallCall, playWinCall, stopCallerClip, CALLER_CLIPS };
+if (typeof window !== "undefined") window.__bingoCaller = { playEyesDown, playCallerClip, playOpener, playBallCall, playWinCall, stopCallerClip, CALLER_CLIPS };

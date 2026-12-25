@@ -24,6 +24,22 @@ export const OWNER_PIN = process.env.BINGO_OWNER_PIN || "4444";
 export const RESERVED_NAME_MSG = "Plain Gav / Gavin is reserved for the owner. Add something to it, like Gav B, Big Gav or Gavin 2.";
 export function isReservedOwnerName(name) { const t = String(name || "").trim().toLowerCase(); return t === "gav" || t === "gavin"; }
 export const SIMUL_CLAIM_MS = Number(process.env.BINGO_SIMUL_CLAIM_MS ?? 0);
+// Pub / bingo-hall false call (25 Dec 2026, JS47): snappy 2-beat flow — immediate slight pause + "FALSE CALL!" flash with a
+// shuffled crowd grumble, then the "Eyes down!" lap as the draw resumes. No "checking the card" beat. Owner dials via host message.
+export const FALSE_CALL_DEFAULTS = { pauseOn: true, pauseMs: 2000, cooldownMs: 20000, houseBot: true, eyesDownResume: true };
+const FALSE_CALL_LIMITS = { pauseMs: [800, 4000, 200], cooldownMs: [5000, 60000, 5000] };
+export function normaliseFalseCallCfg(src, base = FALSE_CALL_DEFAULTS) {
+  const out = { ...base };
+  if (!src || typeof src !== "object") return out;
+  for (const k of ["pauseOn", "houseBot", "eyesDownResume"]) if (typeof src[k] === "boolean") out[k] = src[k];
+  for (const k of ["pauseMs", "cooldownMs"]) {
+    const v = Number(src[k]); if (!Number.isFinite(v)) continue;
+    const [lo, hi, step] = FALSE_CALL_LIMITS[k];
+    out[k] = Math.max(lo, Math.min(hi, Math.round(v / step) * step));
+  }
+  return out;
+}
+const houseFalseChance = () => { const v = Number(process.env.BINGO_HOUSE_FALSE_CHANCE ?? 0.28); return Number.isFinite(v) ? v : 0.28; }; // share of games with one cheeky House Player false call
 const simulMs = () => Math.max(0, Number(process.env.BINGO_SIMUL_CLAIM_MS ?? SIMUL_CLAIM_MS) || 0); // claims landing within this window share the prize
 export const MAX_HOUSE_BOTS = 36;
 export const DEFAULT_HOUSE_BOTS = process.env.BINGO_HOUSE_BOTS !== undefined && process.env.BINGO_HOUSE_BOTS !== "" ? Math.max(0, Math.min(MAX_HOUSE_BOTS, Number(process.env.BINGO_HOUSE_BOTS) || 0)) : null;
@@ -96,6 +112,12 @@ export function createBingoServer() {
     for (const p of room.players.values()) { p.tickets = generateTickets(p.count); p.waitingNext = false; }
     fillHouse(room); // fresh shuffled 18–30 hall, freshly rotated House Players
     room.potInfo = null; room.boughtIn = false; room.pendingWin = null; clearTimeout(room.simulTimer); room.simulTimer = null;
+    clearFalseCall(room); room.falseCallActive = false;
+    for (const p of room.players.values()) p.lastFalseCall = 0;
+    for (const p of room.players.values()) p.falseCallCount = 0; // per-game false-call tally (name shown from the 2nd)
+    // Rare cheeky House Player false call: planned for ~28% of games, fired once after 8–12 balls.
+    room.houseFalseDone = false;
+    room.houseFalsePlan = room.falseCall && room.falseCall.houseBot && Math.random() < houseFalseChance() ? 8 + Math.floor(Math.random() * 5) : 0;
   }
   const humansOf = room => [...room.players.values()].filter(p => !p.isHouse);
   const houseOf = room => [...room.players.values()].filter(p => p.isHouse);
@@ -164,6 +186,7 @@ export function createBingoServer() {
     finalizeWin(room, [{ p, res }]);
   }
   function finalizeWin(room, list) {
+    cancelFalseCallForWin(room);
     if (!list) { const pw = room.pendingWin; room.pendingWin = null; if (!pw) return; if (pw.gameId !== room.gameId || pw.stage !== room.stage) return; list = pw.list; }
     clearTimeout(room.houseTimer); room.houseTimer = null;
     const stage = room.stage;
@@ -200,7 +223,7 @@ export function createBingoServer() {
     }, HOUSE_REACT_MIN + Math.random() * 1000);
   }
   function makeRoom() {
-    const room = { code: newCode(), hosts: new Set(), players: new Map(), speed: "slow", timer: null, caller: "old_bo", maxTickets: 6, houseBots: DEFAULT_HOUSE_BOTS };
+    const room = { code: newCode(), hosts: new Set(), players: new Map(), speed: "slow", timer: null, caller: "old_bo", maxTickets: 6, houseBots: DEFAULT_HOUSE_BOTS, falseCall: { ...FALSE_CALL_DEFAULTS }, falseCallTimers: [] };
     freshGame(room); rooms.set(room.code, room); return room;
   }
   /** Between games = before the first ball, or after Full House while waiting for New Game. */
@@ -218,6 +241,7 @@ export function createBingoServer() {
       maxTickets: room.maxTickets, canChangeTickets: betweenGames(room),
       hallCount: room.players.size, humanCount: humansOf(room).length, houseCount: houseOf(room).length,
       ...potView(room), ticketCost: TICKET_COST, houseBots: Number.isInteger(room.houseBots) ? room.houseBots : null, funOnly: true,
+      falseCall: { ...room.falseCall }, falseCallPaused: !!room.falseCallActive,
       players: [...room.players.values()].map(p => ({ pid: p.pid, name: p.name, avatar: p.avatar, avatarSrc: p.selfie || p.avatarSrc || null, botBalance: p.isHouse ? botBal(p) : undefined, count: p.count, online: p.isHouse ? true : p.sockets.size > 0, isHouse: !!p.isHouse, waiting: !!p.waitingNext, togo: p.waitingNext ? null : playerToGo(room, p) })),
     };
   }
@@ -226,6 +250,57 @@ export function createBingoServer() {
   function everyone(room) { const s = [...room.hosts]; for (const p of room.players.values()) s.push(...p.sockets); return s; }
   function broadcast(room, msg) { const data = JSON.stringify(msg); for (const ws of everyone(room)) if (ws.readyState === 1) ws.send(data); }
   function sendTickets(room, p) { for (const ws of p.sockets) send(ws, { t: "tickets", gameId: room.gameId, tickets: p.tickets, pid: p.pid, name: p.name, avatar: p.avatar, count: p.count }); }
+
+  // ---------- false calls ----------
+  function clearFalseCall(room) { for (const t of room.falseCallTimers || []) clearTimeout(t); room.falseCallTimers = []; }
+  const roomPaused = room => (room.pausedUntil || 0) > Date.now();
+  const anyValidClaim = room => [...room.players.values()].some(p => !p.waitingNext && verifyClaim(p.tickets, room.called, room.stage).ok);
+  /** Start the hall-wide false-call moment: slight pause now, FALSE CALL flash now, Eyes down resume when the pause ends. */
+  function startFalseCall(room, p, { house = false } = {}) {
+    const cfg = room.falseCall;
+    clearFalseCall(room);
+    const paused = !!cfg.pauseOn;
+    const pauseMs = paused ? cfg.pauseMs : 0;
+    if (paused) {
+      room.pausedUntil = Math.max(room.pausedUntil || 0, Date.now() + pauseMs); // never shorten a longer win-celebration pause
+      room.falseCallActive = true;
+      schedule(room);
+    }
+    // Gavin (25 Dec 2026): "Name comes up on screen after 2nd false call" — the 1st false call by a player / House Player
+    // stays anonymous in the room broadcast (no name, no pid); from their 2nd false call in the game the name is shown.
+    p.falseCallCount = (p.falseCallCount || 0) + 1;
+    const revealName = p.falseCallCount >= 2;
+    const base = { t: "falsecall", revealName, falseCallCount: p.falseCallCount, house, stage: room.stage, gameId: room.gameId, pauseMs, paused, eyesDownResume: !!cfg.eyesDownResume };
+    if (revealName) { base.name = p.name; base.pid = p.pid; }
+    broadcast(room, { ...base, beat: "false_call" });
+    if (!paused) return;
+    const gameId = room.gameId;
+    room.falseCallTimers.push(setTimeout(() => {
+      room.falseCallTimers = [];
+      if (room.gameId !== gameId || !room.falseCallActive) return;
+      room.falseCallActive = false;
+      if (room.status !== "playing") return;
+      broadcast(room, { ...base, beat: "false_call_resume", eyesDownResume: !!room.falseCall.eyesDownResume });
+      broadcast(room, publicState(room));
+    }, Math.max(0, room.pausedUntil - Date.now())));
+  }
+  /** A genuine win cancels any pending false-call resume so the celebration is never talked over. */
+  function cancelFalseCallForWin(room) {
+    if (!room.falseCallActive && !(room.falseCallTimers || []).length) return;
+    clearFalseCall(room); room.falseCallActive = false;
+    broadcast(room, { t: "falsecall", beat: "cancel" });
+  }
+  /** Rare cheeky House Player false call: max 1 per game, after 8–12 balls, never when a real win is on or the room is paused. */
+  function maybeHouseFalseCall(room) {
+    if (!room.houseFalsePlan || room.houseFalseDone || !room.falseCall.houseBot) return;
+    if (room.status !== "playing" || room.called.length < room.houseFalsePlan) return;
+    if (roomPaused(room) || room.pendingWin || room.falseCallActive) return;
+    if (anyValidClaim(room)) return; // a real win is about to happen — don't step on it
+    const hs = houseOf(room).filter(p => !verifyClaim(p.tickets, room.called, room.stage).ok);
+    if (!hs.length) return;
+    room.houseFalseDone = true;
+    startFalseCall(room, hs[Math.floor(Math.random() * hs.length)], { house: true });
+  }
 
   function schedule(room) {
     clearTimeout(room.timer); room.timer = null;
@@ -241,6 +316,7 @@ export function createBingoServer() {
     broadcast(room, { t: "ball", n, count: room.called.length, call: CALLS[n] });
     broadcast(room, publicState(room));
     checkHouseClaims(room);
+    maybeHouseFalseCall(room);
     schedule(room);
   }
 
@@ -340,14 +416,21 @@ export function createBingoServer() {
             send(ws, { t: "claim_result", ok: false, stale: true, msg: BANTER.bogus });
             return;
           }
-          for (const h of room.hosts) send(h, { t: "checking", name: p.name, line: BANTER.checking });
           const res = verifyClaim(p.tickets, room.called, room.stage);
           if (res.ok) {
             if (room.pendingWin && room.pendingWin.list.some(x => x.p.pid === p.pid)) return; // double tap inside the window
             awardStage(room, p, res);
           } else {
-            send(ws, { t: "claim_result", ok: false, msg: BANTER.bogus });
-            if (!spam) for (const h of room.hosts) send(h, { t: "bogus", name: p.name, line: BANTER.bogus });
+            // False call: no "checking" beat. Straight to the hall-wide FALSE CALL moment, unless this player is inside
+            // their anti-spam cooldown (then only their own phone gets a quiet buzz).
+            const cfg = room.falseCall;
+            if (p.lastFalseCall && Date.now() - p.lastFalseCall < cfg.cooldownMs) {
+              send(ws, { t: "claim_result", ok: false, quiet: true, cooldown: true, msg: "Not yet — check your numbers 🙈" });
+              return;
+            }
+            p.lastFalseCall = Date.now();
+            send(ws, { t: "claim_result", ok: false, falseCall: true, msg: BANTER.bogus });
+            startFalseCall(room, p);
           }
         }
         return;
@@ -362,6 +445,13 @@ export function createBingoServer() {
           if (n !== null && (!Number.isFinite(n) || n < 0 || n > MAX_HOUSE_BOTS)) return;
           room.houseBots = n;
           if (betweenGames(room)) { fillHouse(room); for (const q of room.players.values()) sendTickets(room, q); }
+          broadcast(room, publicState(room));
+        }
+        else if (m.t === "falsecallcfg") {
+          // Owner dials (the TV/Solo UI keeps them behind the Owner PIN).
+          room.falseCall = normaliseFalseCallCfg(m.cfg, room.falseCall);
+          if (!room.falseCall.houseBot) room.houseFalsePlan = 0;
+          else if (!room.houseFalsePlan && !room.houseFalseDone && room.called.length < 8) room.houseFalsePlan = Math.random() < houseFalseChance() ? 8 + Math.floor(Math.random() * 5) : 0;
           broadcast(room, publicState(room));
         }
         else if (m.t === "caller" && AVATAR_IDS.includes(m.caller)) { room.caller = m.caller; broadcast(room, publicState(room)); }
@@ -383,7 +473,7 @@ export function createBingoServer() {
   });
   const hb = setInterval(() => { for (const ws of wss.clients) { if (!ws.isAlive) { ws.terminate(); continue; } ws.isAlive = false; ws.ping(); } }, 30000);
   app.get("/api/house-bots", (_q, res) => res.set("Cache-Control", "no-store").json({ ticketCost: TICKET_COST, prizeSplit: PRIZE_SPLIT, prizeFloors: PRIZE_FLOORS, bots: hallWallets.listBots(), audit: hallWallets.audit(), funOnly: true }));
-  server.on("close", () => { clearInterval(hb); for (const r of rooms.values()) { clearTimeout(r.timer); clearTimeout(r.houseTimer); clearTimeout(r.simulTimer); } });
+  server.on("close", () => { clearInterval(hb); for (const r of rooms.values()) { clearTimeout(r.timer); clearTimeout(r.houseTimer); clearTimeout(r.simulTimer); clearFalseCall(r); } });
   return { app, server, wss, rooms, hallWallets };
 }
 

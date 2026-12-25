@@ -217,3 +217,31 @@ body.tv .top .callerToggle{font-size:max(12px,1.5vmin);min-height:34px}
   .winner-banner:not(.tvbanner){max-width:calc(100vw - 12px);box-sizing:border-box;padding:.3em .45em;border-width:4px;border-radius:18px}
   .winner-banner:not(.tvbanner) .wb-title{font-size:clamp(20px,6.6vw,34px);white-space:nowrap}
 }
+
+/* Pub / bingo-hall false-call moment (25 Dec 2026, JS47): one compact banner pinned over the caller strip, never over tickets or the board. */
+#falseCallBanner{position:absolute;left:0;right:0;top:0;min-height:100%;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border-radius:14px;padding:4px 10px;pointer-events:none;box-shadow:0 4px 0 #0006;animation:fcPop .18s ease-out;overflow:visible}
+#falseCallBanner[hidden]{display:none}
+#falseCallBanner .fcTitle{font-weight:900;line-height:1.1;font-size:clamp(18px,2.4vw,34px)}
+#falseCallBanner .fcSub{font-weight:700;line-height:1.15;font-size:clamp(13px,1.6vw,22px);margin-top:2px}
+#falseCallBanner.fc-checking{background:#fff4c2f2;color:#3a2208;border:3px solid #c9a227}
+#falseCallBanner.fc-false{background:#d62828f5;color:#fff;border:3px solid #ffd23f}
+#falseCallBanner.fc-false .fcSub{color:#fff4c2}
+#falseCallBanner.fc-resume{background:#1f9d55f2;color:#fff;border:3px solid #ffd23f}
+body.phone #falseCallBanner .fcTitle{font-size:clamp(17px,5vw,24px)}
+body.phone #falseCallBanner .fcSub{font-size:clamp(12px,3.6vw,17px)}
+body.phone .callRow,body.play .pcaller{position:relative}
+@keyframes fcPop{from{transform:scale(.92);opacity:0}to{transform:scale(1);opacity:1}}
+#falseCallDials.locked #fcControls{opacity:.55}
+#falseCallDials label{display:block;margin:6px 0}
+#falseCallDials input[type=range]{width:100%}
+#falseCallDials output{font-weight:800;color:#ffd23f}
+/* TV: the caller bubble is short, so the false-call banner grows to fit both lines instead of clipping the banter. */
+body.tv #falseCallBanner{min-height:max(100%,96px);padding:6px 12px}
+body.tv #falseCallBanner .fcTitle{font-size:clamp(20px,2.6vw,36px)}
+body.tv #falseCallBanner .fcSub{font-size:clamp(14px,1.7vw,24px)}
+/* Phones: caller strip is one slim line; let the banner grow downward over the stage pills only, never the tickets. */
+body.phone #falseCallBanner{min-height:max(100%,62px);padding:4px 8px}
+body.phone #falseCallBanner .fcTitle{font-size:clamp(18px,5.2vw,24px)}
+body.phone #falseCallBanner .fcSub{font-size:clamp(13px,3.8vw,17px)}
+/* If the caller strip is scrolled off screen (solo phone), pin the false-call banner just under the top edge. */
+#falseCallBanner.fcFixed,body.phone #falseCallBanner.fcFixed,body.tv #falseCallBanner.fcFixed{position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));bottom:auto;height:auto;min-height:62px;z-index:55}

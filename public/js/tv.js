@@ -8,6 +8,8 @@ import { AVATARS, avatarById } from "/shared/avatars.js";
 import { winnerCelebration } from "/js/aoaWalletUI.js";
 import { STAGES, BANTER } from "/shared/bingo.js";
 import { bindInviteButton } from "/js/inviteShare.js";
+import { handleFalseCallBeat, mountFalseCallDials, loadFalseCallCfg } from "/js/false-call.js?v=fc1";
+import { getProfile } from "/js/aoaProfile.js";
 
 const $ = id => document.getElementById(id);
 const drum = new Drum($("drum"));
@@ -136,7 +138,7 @@ function showBall(n) {
 }
 function handle(m) {
   if (m.t === "state" && window.__aoaPaintPot) window.__aoaPaintPot(m);
-  if (m.t === "hosted") { code = m.code; sessionStorage.setItem("bingo90.room", code); paintQR(); }
+  if (m.t === "hosted") { code = m.code; sessionStorage.setItem("bingo90.room", code); paintQR(); send({ t: "falsecallcfg", cfg: loadFalseCallCfg() }); }
   else if (m.t === "state") {
     const first = !state; state = m;
     updateIntervalQr(m);
@@ -160,8 +162,8 @@ function handle(m) {
       if ($("rotate").checked && ++ballsSinceCaller >= 10) { ballsSinceCaller = 0; const i = AVATARS.findIndex(a => a.id === (state && state.caller)); send({ t: "caller", caller: AVATARS[(i + 1) % AVATARS.length].id }); }
     }, 700);
   }
-  else if (m.t === "checking") { talk(m.name + " says BINGO! " + m.line, "checking"); }
-  else if (m.t === "bogus") { A.buzz(); talk("Sorry " + m.name + ". " + m.line, "bogus"); }
+  else if (m.t === "falsecall") { handleFalseCallBeat(m, { eyesDownSound: true }); }
+  else if (m.t === "checking" || m.t === "bogus") { /* legacy beats retired: false calls use the snappy falsecall flow (JS47) */ }
   else if (m.t === "freshstart") { toast("📲 " + m.name + " joined — fresh game, everyone gets new tickets!", 3200); }
   else if (m.t === "win") {
     A.fanfare(m.stage); if (m.stage >= 3) { aoa.playCashDrawer(); aoa.playCoinTrough(12); } else aoa.playCoinClink(3);
@@ -189,6 +191,8 @@ A.loadVoiceSlots().then(s => { $("slots").value = JSON.stringify(s, null, 1); })
 $("saveSlots").onclick = () => { try { A.setVoiceSlots(JSON.parse($("slots").value || "{}")); toast("Voice slots saved ✔"); } catch { toast("That isn't valid JSON — check the commas and quotes"); } };
 $("openHall").onclick = () => { A.unlock(); A.startMusic(); $("musicToggle").textContent = "Music: on"; $("opener").remove(); talk("Welcome to the seaside bingo hall! Scan the QR code to grab your ticket.", "welcome"); hintOnce("tvcaller", "Tip: tap the caller to swap who's calling"); };
 window.__bingoTV = { get state() { return state; }, get code() { return code; }, joinUrl };
+// Owner dials for the false-call moment, inside Host Settings behind the Owner PIN (persisted locally, synced to the room).
+const fcDials = mountFalseCallDials($("drawer"), { sendCfg: cfg => send({ t: "falsecallcfg", cfg }), isOwner: () => { try { return !!getProfile().owner; } catch { return false; } }, getServerCfg: () => state && state.falseCall });
 resolveBase().then(() => { paintQR(); connect(); });
 
 // One-tap Invite Friend: shares the phone ticket join link for this hall.
