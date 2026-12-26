@@ -300,8 +300,27 @@ export class TicketView {
     this.goPage(Math.floor(pos / this.perPage));
   }
   toggle(n) {
+    // Glisten-then-nudge (Gavin, 26 Dec 2026, JS47): tapping a number that hasn't been called yet can't be dabbed,
+    // so quietly glisten the called-but-undabbed numbers (tap 1), then add the ghosted text nudge on tap 2+.
+    if (!this.dabbed.has(n) && !this.called.has(n)) { this.blockedUncalled(n); return; }
+    if (typeof window !== "undefined" && window.aoaGlistenNudge) window.aoaGlistenNudge.reset();
     if (this.dabbed.has(n)) this.undab(n); else { this.dabbed.add(n); this.erased.delete(n); this.history.push({ n, added: true }); this.onDab && this.onDab(n); }
     this.refresh();
+  }
+  /** Called-but-undabbed numbers on the player's tickets (the valid dab targets right now). */
+  openCalledCells() {
+    if (!this.list) return [];
+    return [...this.list.querySelectorAll(".tcell.num")].filter(c => { const m = +c.dataset.n; return this.called.has(m) && !this.dabbed.has(m); });
+  }
+  blockedUncalled(n) {
+    const G = typeof window !== "undefined" ? window.aoaGlistenNudge : null; if (!G) return;
+    const open = this.openCalledCells();
+    const claim = document.getElementById("claim");
+    const claimReady = !!(claim && !claim.disabled && claim.classList.contains("ready"));
+    let targets = open, message = "Tap a glowing called number!";
+    if (!open.length && claimReady) { targets = [claim]; message = "Your line is ready — tap BINGO! CLAIM!"; }
+    else if (!open.length) { targets = []; message = this.called.size ? "Nothing to dab yet — wait for the next called number!" : "Wait for the caller — dab numbers once they're called!"; }
+    G.blockedTap({ key: "uncalled|" + this.calledList.length + "|" + [...this.dabbed].sort((a, b) => a - b).join(",") + "|" + (claimReady ? 1 : 0), targets, message });
   }
   /** Tap-again / erase: take the ink off a number (Auto-Dab won't put it back until tapped again). */
   undab(n) {

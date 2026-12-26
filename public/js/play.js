@@ -380,3 +380,36 @@ import("/js/pubBots.js?v=pub1").then(({ mountPubBots }) => {
 
 // Highlight delay set on this phone's owner dial -> share it with the whole room (TV + every ticket) (JS47).
 window.addEventListener("bingo90:highlightDelaySet", (e) => { try { liveSendMe({ t: "highlightDelay", ms: Number(e.detail), pin: "4444" }); } catch {} });
+
+// ---- Glisten-then-nudge for blocked Bingo buttons (Gavin, 26 Dec 2026, JS47) ----
+(function aoaBingoBlockedWatch() {
+  const G = window.aoaGlistenNudge; if (!G) return;
+  const gameOn = () => { const c = $("claim"); return !!c && !c.disabled; };
+  G.watch({
+    scope: () => document.getElementById("gameScreen") || document.body,
+    blocked: (t) => {
+      const u = t.closest("#undo");
+      if (u && !(tv.history && tv.history.length)) return u;
+      return null;
+    },
+    describe: (b) => {
+      const open = tv.openCalledCells ? tv.openCalledCells() : [];
+      const claim = $("claim");
+      const key = "btn|" + b.id + "|" + (gameOn() ? 1 : 0) + "|" + tv.calledList.length + "|" + open.length;
+      if (b.id === "claim") {
+        const dock = $("dockCall");
+        if (open.length) return { key, targets: open, message: "Tap a glowing called number!" };
+        if (dock && !dock.disabled) return { key, targets: [dock], message: "Press ▶ Eyes Down! to start the game" };
+        return { key, targets: [], message: "Hold on — the game starts when the host presses Eyes Down!" };
+      }
+      if (b.id === "undo") {
+        if (open.length) return { key, targets: open, message: "Nothing to undo — tap a glowing called number!" };
+        return { key, targets: [], message: "Nothing to undo yet" };
+      }
+      // ticket-count steppers at their limit, pager ends, etc.
+      if (open.length) return { key, targets: open, message: "Tap a glowing called number!" };
+      if (claim && !claim.disabled) return { key, targets: [claim], message: "Tap BINGO! CLAIM when your line is complete!" };
+      return null;
+    },
+  });
+})();

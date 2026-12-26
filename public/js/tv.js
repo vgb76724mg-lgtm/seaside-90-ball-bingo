@@ -368,3 +368,35 @@ import("/js/pubBots.js?v=pub1").then(({ mountPubBots }) => {
   window.__bingoTvHlPaint = paint;
   paint();
 })();
+
+
+// ---- 1-tap ⛶ Fullscreen toggle (TV top bar), same as Neon Pub Quiz TV. Hidden when the browser can't do fullscreen. Credit: JS47 ----
+(function aoaTvFullscreen() {
+  const btn = document.getElementById("fsBtn");
+  if (!btn || btn.__aoaFsWired) return;
+  btn.__aoaFsWired = true;
+  const el = document.documentElement;
+  const supported = !!(el.requestFullscreen || el.webkitRequestFullscreen);
+  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+  if (!supported) { btn.hidden = true; return; }
+  btn.hidden = false;
+  btn.classList.remove("hidden");
+  const paint = () => {
+    const on = !!fsEl();
+    btn.textContent = on ? "🗗 Exit fullscreen" : "⛶ Fullscreen";
+    btn.setAttribute("aria-label", on ? "Exit fullscreen" : "Fullscreen");
+    btn.title = on ? "Exit fullscreen" : "Fullscreen";
+    btn.setAttribute("aria-pressed", String(on));
+    btn.classList.toggle("on", on);
+  };
+  btn.addEventListener("click", () => {
+    try {
+      if (fsEl()) { const ex = document.exitFullscreen || document.webkitExitFullscreen; if (ex) Promise.resolve(ex.call(document)).catch(() => {}); }
+      else { const rq = el.requestFullscreen || el.webkitRequestFullscreen; if (rq) Promise.resolve(rq.call(el)).catch(() => {});
+      }
+    } catch { /* ignore */ }
+  });
+  document.addEventListener("fullscreenchange", paint);
+  document.addEventListener("webkitfullscreenchange", paint);
+  paint();
+})();

@@ -6,6 +6,7 @@
   <div class="stages" id="stages"></div>
   <span id="bingoVolSlot" style="display:inline-flex;align-items:center"></span>
   <button type="button" class="btn tvQrBtn" id="tvQrBtn" data-testid="tv-qr-toggle" title="Show / hide big join QR">📱 QR</button>
+  <button id="fsBtn" class="btn fsBtn" type="button" aria-label="Fullscreen" title="Fullscreen" data-testid="fullscreen-toggle" hidden>⛶ Fullscreen</button>
   <span class="free">FREE PLAY · fun points only</span>
 </header>
 <main class="hall">
@@ -69,5 +70,6 @@
 <div class="opener" id="opener"><div class="openerInner"><div class="openerCopy"><div class="brand huge">Seaside 90-Ball Bingo</div><p>Free play — fun points only. No money, ever.</p><button class="btn sun hugebtn" id="openHall">🎡 Open the Bingo Hall</button></div>
 <div class="tvQrCard openerQr" id="openerQrCard"><img id="openerQr" alt="Scan with phone to play"><div class="tvQrLabel">Bingo — Play Now! Scan 📸</div><div class="tvQrRoom">Room <b id="openerCode">····</b></div></div></div></div>
 <div class="intervalQr" id="intervalQr" hidden aria-live="polite"><div class="tvQrCard intervalQrCard"><div class="intervalKicker" id="intervalKicker">NEXT GAME</div><img id="intervalQrImg" alt="Scan to join next game"><div class="tvQrLabel" id="intervalLabel">Bingo — Play Now! Scan 📸</div><div class="tvQrRoom">Room <b id="intervalCode">····</b></div><div class="intervalHint">Point your phone camera here · no app, no login</div></div></div>
+<script src="/js/keepAwake.js?v=ka1"></script>
 <script type="module" src="/js/tv.js?v=dab7"></script>
 </body></html>

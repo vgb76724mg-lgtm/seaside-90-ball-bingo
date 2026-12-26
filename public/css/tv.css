@@ -121,3 +121,8 @@ body.tv{height:100vh;overflow:hidden;display:flex;flex-direction:column;font-siz
   body.tv .cornerQr .cqLbl{font-size:11px;white-space:normal;max-width:96px;text-align:center}
   body.tv .cornerQr .cqScan{font-size:11px;flex-basis:100%;text-align:center}
 }
+
+/* 1-tap ⛶ Fullscreen toggle on the TV top bar (JS47) */
+.fsBtn[hidden]{display:none!important}
+.fsBtn{font-weight:900;white-space:nowrap;cursor:pointer}
+.fsBtn.on{outline:3px solid var(--sun);outline-offset:1px}
