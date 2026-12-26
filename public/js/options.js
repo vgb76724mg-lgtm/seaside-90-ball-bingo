@@ -43,14 +43,14 @@ export function setupOptionsMenu(btn, key, onChange) {
   menu.querySelector(".optsClose").onclick = close;
   menu.onclick = e => { if (e.target === menu) close(); };
   const contactLink = menu.querySelector("#optsContactLink");
-  if (contactLink) contactLink.addEventListener("click", window.__aoaSaveContact);
+  // Native link navigation only (no preventDefault) so iOS opens the inline vCard contact card (JS47).
   btn.onclick = () => { menu.hidden = !menu.hidden; paint(); };
   mountHighlightDelayDial(menu.querySelector(".optsCard"), menu.querySelector(".optsClose"));
   paint(); onChange(opts);
   return { opts, menu };
 }
 
-/** Owner-only "Highlight delay" dial (PIN 4444): 0s-6s in 0.5s steps, default 3.5s. Hidden from normal players. */
+/** Owner-only "Highlight delay" dial (PIN 4444): 0s-10s in 0.5s steps, default 5.0s. Hidden from normal players. */
 function mountHighlightDelayDial(card, before) {
   if (!card || card.querySelector("#hlDelayOwner")) return;
   const box = document.createElement("div"); box.id = "hlDelayOwner"; box.dataset.testid = "highlight-delay-owner";
@@ -60,7 +60,7 @@ function mountHighlightDelayDial(card, before) {
     '<div id="hlPinRow" hidden style="gap:6px;align-items:center;justify-content:center;margin-top:6px"><input type="password" id="hlPin" inputmode="numeric" maxlength="12" placeholder="Owner PIN" aria-label="Owner PIN" style="width:8em;font-size:18px;padding:6px 8px;border-radius:10px"> <button type="button" class="btn" id="hlPinGo">Unlock</button> <span id="hlPinErr" style="color:#ff9bb0;font-size:14px"></span></div>' +
     '<div id="hlDial" hidden style="margin-top:6px;padding:10px 12px;border-radius:16px;background:#ffffff14;border:2px solid #ffd23f88">' +
     '<label for="hlDelay" style="display:flex;justify-content:space-between;gap:8px;font-size:18px"><span>\u23F1 Highlight delay</span><output id="hlDelayOut" style="color:#ffd23f;font-weight:900"></output></label>' +
-    '<input type="range" id="hlDelay" min="0" max="6" step="0.5" style="width:100%;min-height:40px" aria-label="Highlight delay in seconds">' +
+    '<input type="range" id="hlDelay" min="0" max="10" step="0.5" style="width:100%;min-height:40px" aria-label="Highlight delay in seconds">' +
     '<small style="display:block;color:#cfe;font-weight:700;font-size:13px">How long a newly called number waits before its helper ring lights up on the ticket. Tapping to dab always works straight away.</small></div>';
   card.insertBefore(box, before);
   const $ = id => box.querySelector("#" + id);

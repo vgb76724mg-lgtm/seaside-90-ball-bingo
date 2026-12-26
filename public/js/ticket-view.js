@@ -7,10 +7,10 @@ import { paintPrevCalls } from "/js/prevCalls.js";
 const INKS = ["#ff2e88", "#ff2e88", "#7b2cff", "#0094ff"];
 const AUTO_DAB_NEXT_CALL_MS = 1200; // dab a missed ball as the next number starts being spoken
 // Highlight delay (26 Dec 2026, JS47): Nan's playtest — the helper ring on a newly called number waits
-// 3.5s so players get a proper chance to spot and dab it themselves first. Owner dial 0–6s behind PIN 4444.
+// 5.0s so players get a proper chance to spot and dab it themselves first. Owner dial 0–10s behind PIN 4444.
 export const HIGHLIGHT_DELAY_KEY = "bingo90.highlightDelayMs";
-export const HIGHLIGHT_DELAY_DEFAULT_MS = 3500;
-export const HIGHLIGHT_DELAY_MAX_MS = 6000;
+export const HIGHLIGHT_DELAY_DEFAULT_MS = 5000;
+export const HIGHLIGHT_DELAY_MAX_MS = 10000;
 export function clampHighlightDelay(ms) {
   const v = Number(ms);
   if (!Number.isFinite(v)) return HIGHLIGHT_DELAY_DEFAULT_MS;
@@ -29,7 +29,7 @@ export class TicketView {
     this.page = 0; this.pages = 1; this.perPage = 99; this.mode = "normal"; this.fit = false;
     this._ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => this.layout()) : null;
     // Highlight delay bookkeeping: when each ball was first seen on this phone.
-    this.highlightDelayMs = loadHighlightDelay();
+    this.highlightDelayMs = loadHighlightDelay(); this.callIntervalMs = 0;
     this._calledAt = new Map(); this._seenCalled = false; this._hlTimer = null;
     if (typeof window !== "undefined" && window.addEventListener) {
       window.addEventListener("bingo90:highlightDelay", e => this.setHighlightDelay(e.detail));
@@ -48,7 +48,19 @@ export class TicketView {
   // Kept so older callers (speed dial) don't break. Auto-Dab waits until the NEXT ball
   // is actually being called (about 1200ms after that ball's state arrives), so the
   // player has the whole call to spot and dab the number themselves.
-  setCallInterval(_ms) {}
+  setCallInterval(ms) {
+    const v = Number(ms);
+    this.callIntervalMs = Number.isFinite(v) && v > 0 ? v : 0; // 0 = manual / unknown: no cap
+    this.refresh();
+  }
+  /** Delay actually used: never longer than the gap to the next ball (e.g. Brisk 4.5s), so the ring shows before the next call. */
+  _hlDelay() {
+    const d = this.highlightDelayMs;
+    if (d <= 0) return d;
+    const iv = this.callIntervalMs || 0;
+    if (iv > 0 && d > iv - 500) return Math.max(0, iv - 500);
+    return d;
+  }
   /** Game finished (full house claimed, or the drum ran out): sweep the last ball too, so a winning final ball isn't left undabbed. */
   setEnded(ended) {
     const on = !!ended;
@@ -96,7 +108,7 @@ export class TicketView {
       this.refresh();
     }, AUTO_DAB_NEXT_CALL_MS);
   }
-  /** Owner dial: how long the helper highlight waits after a ball is called (ms, 0–6000). */
+  /** Owner dial: how long the helper highlight waits after a ball is called (ms, 0–10000). */
   setHighlightDelay(ms) {
     this.highlightDelayMs = clampHighlightDelay(ms);
     this.refresh();
@@ -123,20 +135,22 @@ export class TicketView {
     for (const n of [...this._calledAt.keys()]) if (!nextList.includes(n)) this._calledAt.delete(n);
   }
   _highlightReady(n) {
-    if (this.highlightDelayMs <= 0) return true;
+    const d = this._hlDelay();
+    if (d <= 0) return true;
     const at = this._calledAt.get(n);
-    return at == null || Date.now() - at >= this.highlightDelayMs;
+    return at == null || Date.now() - at >= d;
   }
   _scheduleHighlightRefresh() {
     clearTimeout(this._hlTimer); this._hlTimer = null;
-    if (this.highlightDelayMs <= 0 || !this.list) return;
+    const d = this._hlDelay();
+    if (d <= 0 || !this.list) return;
     const now = Date.now();
     let wait = Infinity;
     for (const n of this.calledList) {
       if (this.dabbed.has(n)) continue;
       const at = this._calledAt.get(n);
       if (at == null) continue;
-      const left = at + this.highlightDelayMs - now;
+      const left = at + d - now;
       if (left > 0 && left < wait) wait = left;
     }
     if (wait !== Infinity) this._hlTimer = setTimeout(() => { this._hlTimer = null; this.refresh(); }, wait + 15);

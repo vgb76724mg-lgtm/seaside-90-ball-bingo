@@ -207,7 +207,7 @@ function handle(m) {
   } else if (m.t === "state") {
     if (m.gameId != null && m.gameId !== gameId) { if (gameId != null) { tv.clearDabs(); stopWinLights(); } gameId = m.gameId; }
     if (m.status === "over" && state && state.status !== "over") window.__bingoFeedback?.onGameEnd?.(); // OLL-349
-    state = m; tv.stage = m.stage; tv.setCalled(m.called, { ended: m.status === "over" }); renderStages(m.stage, m.status);
+    state = m; tv.stage = m.stage; tv.setCalled(m.called, { ended: m.status === "over" }); if (m.speed) tv.setCallInterval(({ slow: 8500, medium: 6300, brisk: 4500, manual: 0 })[m.speed] ?? (Number(m.speed) || 0)); renderStages(m.stage, m.status);
     if (default2Pending) applyDefault2(null);
     paintHall(m);
     maxTickets = m.maxTickets || 6; selCnt();
@@ -284,7 +284,7 @@ if (room) {
     qrSignin = true;
     $("joinScreen").hidden = false; $("gameScreen").hidden = true;
     document.body.classList.add("qrSignin");
-    const sn = $("soloNote"); if (sn) sn.innerHTML = "You're joining Room <b>" + room + "</b> on the TV. Pop in your name (or set up your Acid Wallet), then tap <b>JOIN THE GAME</b>.";
+    const sn = $("soloNote"); if (sn) sn.innerHTML = "You're joining Room <b>" + room + "</b> on the TV. Pop in your name, then tap <b>JOIN THE GAME</b>.";
   } else {
     $("joinScreen").hidden = true; if (!pid) me.name = "";
     if (wpAuto.hasProfile && !reservedBlocked) me.name = wpAuto.name; else if (wpAuto.hasProfile) $("joinScreen").hidden = false;

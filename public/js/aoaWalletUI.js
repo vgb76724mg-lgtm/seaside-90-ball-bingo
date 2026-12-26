@@ -72,7 +72,7 @@ export function mountJoinWallet(opts) {
   }
 
   function renderSaved(p) {
-    card.innerHTML = '<div class="wcHead">👛 ACID WALLET · SAVED ON THIS PHONE</div>' +
+    card.innerHTML = '<div class="wcHead">👛 SAVED ON THIS PHONE</div>' +
       '<div class="wcRow"><img class="wcAv" alt="" src="' + esc(p.avatarSrc) + '"><div style="text-align:left"><div class="wcName" data-testid="wallet-name">' + esc(p.name) + (p.owner ? ' <span style="font-size:13px;color:#ffd23f">👑 owner</span>' : "") + '</div>' +
       '<div class="wcChips" data-testid="wallet-chips">🪙 ' + fmtChips(p.chips) + ' Acid Chips</div><div class="wcNote">Welcome back! Your profile is picked up automatically.</div></div></div>' +
       '<button type="button" class="wcLink" id="wcSwitch" data-testid="switch-player">Switch player / edit</button>' +
@@ -82,7 +82,7 @@ export function mountJoinWallet(opts) {
 
   function renderEditor(p) {
     draft = draft || { name: p.name || "", sprite: p.selfie ? "selfie" : p.sprite, selfie: p.selfie || null };
-    card.innerHTML = '<div class="wcHead">👛 ' + (p.hasProfile ? "SWITCH PLAYER" : "SET UP YOUR ACID WALLET") + '</div>' +
+    card.innerHTML = '<div class="wcHead">👛 ' + (p.hasProfile ? "SWITCH PLAYER" : "PICK YOUR NAME") + '</div>' +
       '<label for="wcName">Player name</label><input type="text" id="wcName" maxlength="16" autocomplete="off" placeholder="Your nickname" value="' + esc(draft.name) + '">' +
       '<label>Your sprite <small style="font-weight:400">(optional selfie)</small></label>' + castGrid(draft.sprite, draft.selfie) +
       '<div class="wcBtns"><label class="btn teal">🤳 Selfie → sprite<input type="file" id="wcSelfie" accept="image/*" capture="user" hidden></label>' +
