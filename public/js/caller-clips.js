@@ -1,6 +1,9 @@
 // UK bingo caller clips: real CC0 Great Yarmouth caller + original seaside Tannoy win shouts (softer level, ~-18..-19 LUFS).
 // Files live in /sfx/caller/. Credit: JS47.
-import { settings, voiceSlots } from "/js/audio.js?v=spk1";
+// iOS Safari / X WKWebView safe: plays MP3s via an unlocked Web Audio AudioContext (fetch + decodeAudioData +
+// AudioBufferSourceNode) with a single reused unlocked <audio> element as fallback — never creates a fresh
+// new Audio(url) inside an async WebSocket callback.
+import { settings, voiceSlots } from "/js/audio.js?v=dab4";
 
 const BASE = "/sfx/caller/";
 export const CALLER_CLIPS = {
@@ -10,9 +13,65 @@ export const CALLER_CLIPS = {
 };
 export const BALL_CLIPS = { 4: "ball_4", 5: "ball_5", 7: "ball_7", 8: "ball_8", 11: "ball_11", 22: "ball_22" };
 
-let current = null;
+const SILENT_WAV = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAAB9AAACABAAZGF0YQAAAAAA";
+let clipCtx = null;
+let currentSource = null;
+let sharedEl = null;
+let clipPlayGen = 0;
+const bufferCache = new Map();
+const pendingFetch = new Map();
 const bags = {};
 const LAST = "bingo90.callerLast.";
+
+function effMaster() {
+  return settings.muted ? 0 : Math.max(0, Math.min(1, typeof settings.master === "number" ? settings.master : 0.85));
+}
+
+function getClipCtx() {
+  if (typeof window === "undefined") return null;
+  try {
+    if (!clipCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) clipCtx = new AC();
+    }
+    if (clipCtx && clipCtx.state === "suspended") clipCtx.resume().catch(() => {});
+  } catch { clipCtx = null; }
+  return clipCtx;
+}
+
+export function unlockCallerClips() {
+  const c = getClipCtx();
+  if (c) {
+    try {
+      if (c.state !== "running") c.resume().catch(() => {});
+      const b = c.createBuffer(1, 1, 22050);
+      const src = c.createBufferSource();
+      src.buffer = b;
+      src.connect(c.destination);
+      src.start(0);
+    } catch {}
+  }
+  try {
+    if (typeof Audio !== "undefined") {
+      if (!sharedEl) {
+        sharedEl = new Audio(SILENT_WAV);
+        sharedEl.preload = "auto";
+        sharedEl.playsInline = true;
+      }
+      if (sharedEl.paused) {
+        sharedEl.muted = true;
+        const p = sharedEl.play();
+        if (p && p.then) {
+          p.then(() => {
+            try { sharedEl.pause(); sharedEl.currentTime = 0; sharedEl.muted = false; } catch {}
+          }).catch(() => { try { sharedEl.muted = false; } catch {} });
+        } else {
+          sharedEl.muted = false;
+        }
+      }
+    }
+  } catch {}
+}
 
 // Shuffle-bag: every option is used once before any repeats, and a new bag never starts with the previous pick.
 function shuffleBag(name, items) {
@@ -30,29 +89,80 @@ function shuffleBag(name, items) {
 }
 
 export function stopCallerClip() {
-  const a = current; current = null;
-  if (!a) return;
-  try { a.pause(); a.currentTime = 0; } catch {}
+  clipPlayGen++;
+  const src = currentSource; currentSource = null;
+  if (src) { try { src.stop(0); } catch {} }
+  if (sharedEl) { try { sharedEl.pause(); sharedEl.currentTime = 0; } catch {} }
+}
+
+async function decodeClip(url, c) {
+  if (bufferCache.has(url)) return bufferCache.get(url);
+  if (pendingFetch.has(url)) return pendingFetch.get(url);
+  const p = (async () => {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) return null;
+      const arr = await res.arrayBuffer();
+      const buf = await c.decodeAudioData(arr.slice(0));
+      bufferCache.set(url, buf);
+      return buf;
+    } catch { return null; }
+    finally { pendingFetch.delete(url); }
+  })();
+  pendingFetch.set(url, p);
+  return p;
+}
+
+function playViaSharedEl(url, vol) {
+  if (typeof Audio === "undefined") return false;
+  try {
+    if (!sharedEl) { sharedEl = new Audio(); sharedEl.preload = "auto"; sharedEl.playsInline = true; }
+    sharedEl.muted = false;
+    sharedEl.src = url;
+    sharedEl.volume = vol;
+    sharedEl.currentTime = 0;
+    const p = sharedEl.play();
+    if (p && typeof p.catch === "function") p.catch(() => {});
+    return true;
+  } catch { return false; }
 }
 
 // Plays one caller clip. Returns true if playback was started (caller voice on + known key).
 // Never overlaps: any caller clip still playing is stopped first. Autoplay blocks are swallowed quietly.
 export function playCallerClip(key) {
-  if (!settings.voice) return false;
+  if (!settings.voice || settings.callerOn === false || effMaster() <= 0) return false;
   const file = CALLER_CLIPS[key];
-  if (!file || typeof Audio === "undefined") return false;
+  if (!file) return false;
   stopCallerClip();
-  try {
-    const a = new Audio(BASE + file);
-    a.preload = "auto";
-    a.volume = Math.min(1, Math.max(0, settings.voice));
-    current = a;
-    a.onended = () => { if (current === a) current = null; };
-    a.onerror = () => { if (current === a) current = null; };
-    const p = a.play();
-    if (p && typeof p.catch === "function") p.catch(() => {});
+  const myGen = clipPlayGen;
+  const url = BASE + file;
+  const vol = Math.min(1, Math.max(0, settings.voice * effMaster()));
+  const c = getClipCtx();
+  if (c && typeof fetch === "function") {
+    decodeClip(url, c).then((buf) => {
+      if (myGen !== clipPlayGen) return;
+      if (buf && c.state !== "closed") {
+        try {
+          if (c.state === "suspended") c.resume().catch(() => {});
+          const src = c.createBufferSource();
+          const g = c.createGain();
+          g.gain.value = vol;
+          src.buffer = buf;
+          src.connect(g);
+          g.connect(c.destination);
+          currentSource = src;
+          src.onended = () => { if (currentSource === src) currentSource = null; };
+          src.start(0);
+          return;
+        } catch {}
+      }
+      playViaSharedEl(url, vol);
+    }).catch(() => {
+      if (myGen === clipPlayGen) playViaSharedEl(url, vol);
+    });
     return true;
-  } catch { return false; }
+  }
+  return playViaSharedEl(url, vol);
 }
 
 // Game start / new round: shuffle between "Eyes down, please" and "Off we go, for another game".
@@ -86,9 +196,12 @@ export function playEyesDown() {
 
 // Warm the cache so the first call isn't late (no playback).
 export function preloadCallerClips() {
-  try { for (const f of Object.values(CALLER_CLIPS)) { const a = new Audio(); a.preload = "auto"; a.src = BASE + f; } } catch {}
+  const c = getClipCtx();
+  if (c && typeof fetch === "function") {
+    for (const f of Object.values(CALLER_CLIPS)) decodeClip(BASE + f, c);
+  }
 }
-if (typeof window !== "undefined") window.__bingoCaller = { playEyesDown, playCallerClip, playOpener, playBallCall, playWinCall, stopCallerClip, CALLER_CLIPS };
+if (typeof window !== "undefined") window.__bingoCaller = { playEyesDown, playCallerClip, playOpener, playBallCall, playWinCall, stopCallerClip, unlockCallerClips, CALLER_CLIPS };
 
 // Between-games seaside ticket shout: just "TICKETS!" (25 Dec 2026, JS47).
 export function playTicketsCall() {

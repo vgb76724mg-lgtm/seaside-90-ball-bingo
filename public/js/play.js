@@ -1,11 +1,11 @@
-import { playTicketsCall } from "/js/caller-clips.js";
+import { playTicketsCall } from "/js/caller-clips.js?v=dab4";
 import "/js/freePill.js"; // OLL-345: FREE PLAY pill auto-hides after 30 min of play
-import { aoa, addFairgroundControl, mountBingoVolumePill } from "/js/aoaBingo.js?v=spk1";
+import { aoa, addFairgroundControl, mountBingoVolumePill } from "/js/aoaBingo.js?v=dab4";
 import { Drum, ballColour } from "/js/drum.js";
 import { buildBoard, paintBoard } from "/js/board.js";
 import { TicketView } from "/js/ticket-view.js?v=dab2";
-import * as A from "/js/audio.js?v=dab2";
-import * as CV from "/js/caller-voice.js?v=dab2"; // OLL-355 British caller voice + crowd call-and-response (synth only)
+import * as A from "/js/audio.js?v=dab4";
+import * as CV from "/js/caller-voice.js?v=dab4"; // OLL-355 British caller voice + crowd call-and-response (synth only)
 import { winOverlay, toast, hintOnce, winnerBanner } from "/js/fx.js";
 import { AVATARS, avatarById } from "/shared/avatars.js";
 import { bindInviteButton } from "/js/inviteShare.js";
@@ -13,7 +13,7 @@ import { makeDraw, generateTickets, verifyClaim, CALLS, BANTER, STAGES } from "/
 import { setupOptionsMenu, paintCounts } from "/js/options.js?v=dab2";
 import { paintAutoLook } from "/js/autoDabLook.js";
 import { winnerCelebration, creditWinOnce, getProfile, ownerBits } from "/js/aoaWalletUI.js";
-import { handleFalseCallBeat, quietFalseCallToast, mountFalseCallDials, loadFalseCallCfg, nextBanter } from "/js/false-call.js?v=dab3";
+import { handleFalseCallBeat, quietFalseCallToast, mountFalseCallDials, loadFalseCallCfg, nextBanter } from "/js/false-call.js?v=dab4";
 
 const $ = id => document.getElementById(id);
 { const rq = (new URLSearchParams(location.search).get("room") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
@@ -92,13 +92,32 @@ function syncDockCall() {
   if (act) { dc.textContent = label; dc.dataset.act = act; }
   dc.classList.toggle("aoa-next-pulse", !!act);
 }
+function startGame() {
+  A.unlock();
+  if (status !== "waiting") { CV.unlockCaller(); return; }
+  const openerLine = BANTER.eyesDown + " " + BANTER.line1;
+  // Speak the real opener line synchronously inside the Eyes Down tap so iPhone Safari unlocks speechSynthesis
+  // straight away (matching the Caller pill), and deduplicate the server's eyesdown broadcast right after.
+  CV.armCallerForStart(openerLine);
+  CV.showLine($("callTxt"), openerLine);
+  if (live.on !== false) { liveSend({ t: "start" }); aoa.playTokenDrop(); return; }
+  aoa.playTokenDrop(); status = "playing"; A.gong(); paint(); schedule(2500);
+}
+function nextBallAction() {
+  A.unlock(); CV.unlockCaller();
+  if (live.on !== false) { liveSend({ t: "next" }); return; }
+  clearTimeout(timer); nextBall();
+}
+function newGameAction() {
+  A.unlock(); CV.unlockCaller(); aoa.playTokenDrop();
+  if (live.on !== false) { liveSend({ t: "newgame" }); return; }
+  newGame();
+}
 $("dockCall").onclick = () => {
   const act = $("dockCall").dataset.act;
-  // Unlock caller speech/audio inside this tap. A later programmatic click is not always
-  // treated as a user gesture on iPhone / the X in-app browser.
-  if (act === "start") { A.unlock(); CV.unlockCaller(); $("start").click(); }
-  else if (act === "next") $("next").click();
-  else if (act === "new") $("newgame").click();
+  if (act === "start") startGame();
+  else if (act === "next") nextBallAction();
+  else if (act === "new") newGameAction();
 };
 function setBall(n) { const c = $("cur"); c.textContent = n ?? "–"; c.style.setProperty("--c", n ? ballColour(n) : "#ffd23f"); c.classList.remove("pop"); void c.offsetWidth; c.classList.add("pop"); }
 function say(t, slot) { CV.showLine($("callTxt"), t); CV.callOut(t, { slot }); }
@@ -114,9 +133,9 @@ function nextBall() {
   if (called.length % 10 === 0) caller = AVATARS[(AVATARS.findIndex(a => a.id === caller) + 1) % AVATARS.length].id;
   schedule();
 }
-$("start").onclick = () => { A.unlock(); CV.unlockCaller(); if (status !== "waiting") return; if (live.on !== false) { liveSend({ t: "start" }); aoa.playTokenDrop(); return; } aoa.playTokenDrop(); status = "playing"; A.gong(); CV.showLine($("callTxt"), BANTER.eyesDown + " " + BANTER.line1); CV.callOpener(BANTER.eyesDown + " " + BANTER.line1); paint(); schedule(2500); };
-$("next").onclick = () => { A.unlock(); if (live.on !== false) { liveSend({ t: "next" }); return; } clearTimeout(timer); nextBall(); };
-$("newgame").onclick = () => { aoa.playTokenDrop(); if (live.on !== false) { liveSend({ t: "newgame" }); return; } newGame(); };
+$("start").onclick = startGame;
+$("next").onclick = nextBallAction;
+$("newgame").onclick = newGameAction;
 $("callerImg").onclick = () => { caller = AVATARS[(AVATARS.findIndex(a => a.id === caller) + 1) % AVATARS.length].id; if (live.on) liveSend({ t: "caller", caller }); paint(); };
 document.querySelectorAll(".spd").forEach(b => b.onclick = () => { me.speed = +b.dataset.speed; tv.setCallInterval(me.speed); save(); if (live.on) liveSend({ t: "speed", speed: SPEED_NAMES[me.speed] }); paint(); schedule(); });
 // Ticket count (pills 1–6 and the between-games − / + nudge). Between games (status "over") the finished game stays on screen

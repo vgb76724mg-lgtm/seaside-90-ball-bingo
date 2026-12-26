@@ -1,14 +1,14 @@
-import { aoa, addFairgroundControl, mountBingoVolumePill } from "/js/aoaBingo.js?v=spk1";
+import { aoa, addFairgroundControl, mountBingoVolumePill } from "/js/aoaBingo.js?v=dab4";
 import { Drum, ballColour } from "/js/drum.js";
 import { buildBoard, paintBoard } from "/js/board.js";
-import * as A from "/js/audio.js?v=spk1";
-import * as CV from "/js/caller-voice.js?v=spk1"; // OLL-355 British caller voice + crowd call-and-response (synth only)
+import * as A from "/js/audio.js?v=dab4";
+import * as CV from "/js/caller-voice.js?v=dab4"; // OLL-355 British caller voice + crowd call-and-response (synth only)
 import { winOverlay, toast, hintOnce, winnerBanner } from "/js/fx.js";
 import { AVATARS, avatarById } from "/shared/avatars.js";
 import { winnerCelebration } from "/js/aoaWalletUI.js";
 import { STAGES, BANTER } from "/shared/bingo.js";
 import { bindInviteButton } from "/js/inviteShare.js";
-import { handleFalseCallBeat, mountFalseCallDials, loadFalseCallCfg } from "/js/false-call.js?v=dab3";
+import { handleFalseCallBeat, mountFalseCallDials, loadFalseCallCfg } from "/js/false-call.js?v=dab4";
 import { getProfile } from "/js/aoaProfile.js";
 
 const $ = id => document.getElementById(id);
@@ -177,8 +177,8 @@ function handle(m) {
 }
 
 // controls
-$("start").onclick = () => { A.unlock(); aoa.playTokenDrop(); send({ t: "start" }); };
-$("next").onclick = () => { A.unlock(); send({ t: "next" }); };
+$("start").onclick = () => { A.unlock(); CV.armCallerForStart(BANTER.eyesDown + " " + BANTER.line1); aoa.playTokenDrop(); send({ t: "start" }); };
+$("next").onclick = () => { A.unlock(); CV.unlockCaller(); send({ t: "next" }); };
 document.querySelectorAll(".spd").forEach(b => b.onclick = () => send({ t: "speed", speed: b.dataset.speed }));
 $("newgame").onclick = () => { if (confirm("Start a brand new game? Everyone gets fresh tickets.")) send({ t: "newgame" }); };
 $("caller").onclick = () => { const i = AVATARS.findIndex(a => a.id === (state && state.caller)); send({ t: "caller", caller: AVATARS[(i + 1) % AVATARS.length].id }); };
@@ -190,7 +190,7 @@ const pick = $("callerPick");
 for (const a of AVATARS) { const b = document.createElement("button"); b.className = "avatar-pick"; b.dataset.id = a.id; b.innerHTML = '<img alt="" src="' + a.img + '"><span>' + a.name + "</span>"; b.onclick = () => send({ t: "caller", caller: a.id }); pick.appendChild(b); }
 A.loadVoiceSlots().then(s => { $("slots").value = JSON.stringify(s, null, 1); });
 $("saveSlots").onclick = () => { try { A.setVoiceSlots(JSON.parse($("slots").value || "{}")); toast("Voice slots saved ✔"); } catch { toast("That isn't valid JSON — check the commas and quotes"); } };
-$("openHall").onclick = () => { A.unlock(); A.startMusic(); $("musicToggle").textContent = "Music: on"; $("opener").remove(); talk("Welcome to the seaside bingo hall! Scan the QR code to grab your ticket.", "welcome"); hintOnce("tvcaller", "Tip: tap the caller to swap who's calling"); };
+$("openHall").onclick = () => { A.unlock(); CV.unlockCaller(); A.startMusic(); $("musicToggle").textContent = "Music: on"; $("opener").remove(); talk("Welcome to the seaside bingo hall! Scan the QR code to grab your ticket.", "welcome"); hintOnce("tvcaller", "Tip: tap the caller to swap who's calling"); };
 window.__bingoTV = { get state() { return state; }, get code() { return code; }, joinUrl };
 // Owner dials for the false-call moment, inside Host Settings behind the Owner PIN (persisted locally, synced to the room).
 const fcDials = mountFalseCallDials($("drawer"), { sendCfg: cfg => send({ t: "falsecallcfg", cfg }), isOwner: () => { try { return !!getProfile().owner; } catch { return false; } }, getServerCfg: () => state && state.falseCall });

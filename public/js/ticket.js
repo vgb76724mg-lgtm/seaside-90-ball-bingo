@@ -1,12 +1,12 @@
-import { aoa, addFairgroundControl, mountBingoVolumePill } from "/js/aoaBingo.js?v=spk1";
+import { aoa, addFairgroundControl, mountBingoVolumePill } from "/js/aoaBingo.js?v=dab4";
 import { TicketView } from "/js/ticket-view.js?v=dab2";
 import { ballColour } from "/js/drum.js";
-import * as A from "/js/audio.js?v=spk1";
+import * as A from "/js/audio.js?v=dab4";
 import { winOverlay, toast, hintOnce, winnerBanner } from "/js/fx.js";
 import { AVATARS, avatarById } from "/shared/avatars.js";
 import { paintAutoLook } from "/js/autoDabLook.js";
 import { STAGES, BANTER } from "/shared/bingo.js";
-import { handleFalseCallBeat, quietFalseCallToast } from "/js/false-call.js?v=dab3";
+import { handleFalseCallBeat, quietFalseCallToast } from "/js/false-call.js?v=dab4";
 import { setupOptionsMenu, paintCounts } from "/js/options.js?v=dab2";
 import { bindInviteButton } from "/js/inviteShare.js";
 import { mountJoinWallet, mountGameWallet, paintGameWallet, winnerCelebration, creditWinOnce, getProfile, ownerBits, isReservedOwnerName, RESERVED_NAME_MSG } from "/js/aoaWalletUI.js";

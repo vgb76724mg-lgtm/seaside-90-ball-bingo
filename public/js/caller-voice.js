@@ -2,7 +2,8 @@
 // Caller voice: browser Web Speech API (speechSynthesis), prefers a British English en-GB voice, lively pacing.
 // Crowd: short Web Speech replies in a different (higher) voice + 100% original procedural Web Audio effects
 // (duck quack, wolf whistle, knocks, clicks, drum, pub cheer/clap burst). No audio files, no recordings.
-import { settings, saveSettings, unlock, duckMusic, subscribeAudio, voiceSlots } from "/js/audio.js?v=spk1";
+import { settings, saveSettings, unlock, duckMusic, subscribeAudio, voiceSlots } from "/js/audio.js?v=dab4";
+import { unlockCallerClips } from "/js/caller-clips.js?v=dab4";
 import { callFor, callHTML } from "/js/caller-calls.js";
 
 const hasTTS = () => typeof window !== "undefined" && "speechSynthesis" in window;
@@ -20,11 +21,12 @@ function pickVoices() {
 }
 if (hasTTS()) { pickVoices(); speechSynthesis.addEventListener?.("voiceschanged", pickVoices); }
 
-// ---- iPhone / iOS Safari / X in-app browser unlock (24 Dec 2026, JS47) --------------------------------------
-// iOS only lets speechSynthesis start if it was first primed by a speak() inside a real finger tap, and calling
-// cancel() right before speak() on the same tick silently drops the new line. unlockCaller() primes speech +
-// Web Audio on the first tap anywhere; speakAfterCancel() waits ~60ms after a cancel before speaking.
-let cancelledAt = -1e9, speechPrimed = false;
+// ---- iPhone / iOS Safari / X in-app browser unlock (26 Dec 2026, JS47) --------------------------------------
+// iOS Safari / WKWebView ignores silent/empty speechSynthesis utterances (" ", volume 0), so real caller unlock
+// happens by speaking an audible utterance synchronously inside a click/touchend gesture (like Eyes Down or the
+// Caller pill). HTML5 Audio clips reuse a single unlocked element (or Web Audio AudioContext in caller-clips.js).
+let cancelledAt = -1e9, speechPrimed = false, lastOpenerAt = -1e9;
+const OPENER_DEDUPE_MS = 3500;
 function cancelTTSIfBusy() {
   try {
     if (!hasTTS()) return false;
@@ -32,45 +34,42 @@ function cancelTTSIfBusy() {
   } catch {}
   return false;
 }
-function speakAfterCancel(u, myGen) {
+function speakNowOrAfterCancel(u, myGen, immediate = false) {
   const since = performance.now() - cancelledAt;
-  if (since < 60) {
+  if (!immediate && since < 60) {
     timers.push(setTimeout(() => {
       if (myGen !== undefined && myGen !== gen) return;
-      try { speechSynthesis.speak(u); } catch {}
+      try { speechSynthesis.speak(u); speechPrimed = true; } catch {}
     }, Math.max(20, 60 - since)));
   } else {
-    try { speechSynthesis.speak(u); } catch {}
+    try { speechSynthesis.speak(u); speechPrimed = true; } catch {}
   }
 }
 function wakeSilent(c) {
   // A 1-sample silent buffer started inside the gesture wakes iOS WebKit audio.
   try { const b = c.createBuffer(1, 1, 22050); const src = c.createBufferSource(); src.buffer = b; src.connect(c.destination); src.start(0); } catch {}
 }
-// iOS also blocks HTML5 Audio started later (outside the tap). Playing a silent
-// element once inside the Eyes Down / Caller tap unlocks later clip playback.
-let silentAudio = null;
+// Reuse ONE unlocked <audio> element for custom host voice-slot MP3s so iOS Safari never blocks later playback.
+let sharedSlotAudio = null;
 const SILENT_WAV = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAAB9AAACABAAZGF0YQAAAAAA";
 function primeHtmlAudio() {
   try {
     if (typeof Audio === "undefined") return;
-    if (!silentAudio) { silentAudio = new Audio(SILENT_WAV); silentAudio.preload = "auto"; }
-    silentAudio.muted = true;
-    const p = silentAudio.play();
-    if (p && p.then) p.then(() => { try { silentAudio.pause(); silentAudio.currentTime = 0; } catch {} }).catch(() => {});
+    if (!sharedSlotAudio) { sharedSlotAudio = new Audio(SILENT_WAV); sharedSlotAudio.preload = "auto"; sharedSlotAudio.playsInline = true; }
+    if (sharedSlotAudio.paused) {
+      sharedSlotAudio.muted = true;
+      const p = sharedSlotAudio.play();
+      if (p && p.then) p.then(() => { try { sharedSlotAudio.pause(); sharedSlotAudio.currentTime = 0; sharedSlotAudio.muted = false; } catch {} }).catch(() => { try { sharedSlotAudio.muted = false; } catch {} });
+      else sharedSlotAudio.muted = false;
+    }
   } catch {}
 }
 export function unlockCaller() {
   primeHtmlAudio();
+  try { unlockCallerClips(); } catch {}
   if (hasTTS()) {
     try {
       pickVoices();
-      if (!speechPrimed && !speechSynthesis.speaking && !speechSynthesis.pending) {
-        const u = new SpeechSynthesisUtterance(" ");
-        u.volume = 0; u.rate = 2;
-        speechSynthesis.speak(u); // must run synchronously inside the user gesture
-        speechPrimed = true;
-      } else if (speechSynthesis.speaking || speechSynthesis.pending) speechPrimed = true;
       if (speechSynthesis.paused) speechSynthesis.resume();
     } catch {}
   }
@@ -80,7 +79,19 @@ export function unlockCaller() {
     if (ctx) { if (ctx.state !== "running") ctx.resume().catch(() => {}); wakeSilent(ctx); }
   } catch {}
 }
-const GESTURES = ["touchstart", "touchend", "pointerdown", "click"];
+/**
+ * Arm & unlock the caller synchronously inside a Start / Eyes Down user gesture.
+ * Speaks the real opener line on the exact click stack (unlocking iOS Safari speechSynthesis just like
+ * tapping the Caller pill) and sets a short dedupe window so the server's eyesdown broadcast won't repeat it.
+ */
+export function armCallerForStart(line = "Eyes down, look in!") {
+  unlockCaller();
+  if (!callerOn()) return false;
+  const spoken = callOpener(line, { immediate: true });
+  lastOpenerAt = performance.now();
+  return spoken;
+}
+const GESTURES = ["touchend", "click"];
 function armFirstGestureUnlock() {
   if (typeof window === "undefined") return;
   const onFirst = () => {
@@ -92,16 +103,17 @@ function armFirstGestureUnlock() {
 armFirstGestureUnlock();
 
 // ---- Queue: only the newest call matters. Anything still talking is cancelled so calls never pile up or lag.
-let gen = 0, timers = [], slotAudio = null, keepAlive = null;
+let gen = 0, timers = [], keepAlive = null;
 const log = [];
 function note(kind, text) { log.push({ t: Math.round(performance.now()), kind, text }); if (log.length > 60) log.shift(); }
 function clearTimers() { timers.forEach(clearTimeout); timers = []; }
 export function stopCaller() {
   gen++; clearTimers();
+  lastOpenerAt = -1e9;
   if (keepAlive) { clearInterval(keepAlive); keepAlive = null; }
   // iOS WebKit: cancel() when nothing is talking can swallow the next speak(); only cancel if busy.
   if (cancelTTSIfBusy()) cancelledAt = performance.now();
-  try { if (slotAudio) { slotAudio.pause(); slotAudio = null; } } catch {}
+  try { if (sharedSlotAudio) { sharedSlotAudio.pause(); sharedSlotAudio.currentTime = 0; } } catch {}
   stopFx();
   duckMusic(false);
 }
@@ -129,11 +141,11 @@ function armKeepAlive(myGen) {
  * Speak a caller line, then (optionally) the crowd reply + effect.
  * slot: optional host voice-slot key (custom MP3 mapped by the host) — falls back to speech if it fails.
  */
-export function callOut(text, { slot = null, crowd = null, fx = null, crowdFx = null } = {}) {
+export function callOut(text, { slot = null, crowd = null, fx = null, crowdFx = null, immediate = false } = {}) {
   stopCaller();
   const myGen = gen;
   if (fx) playFx(fx);
-  if (!callerOn() || !text) { if (crowdFx && callerOn()) playFx(crowdFx); return; }
+  if (!callerOn() || !text) { if (crowdFx && callerOn()) playFx(crowdFx); return false; }
   duckMusic(true);
   const afterCaller = () => {
     if (myGen !== gen) return;
@@ -141,34 +153,43 @@ export function callOut(text, { slot = null, crowd = null, fx = null, crowdFx = 
     if (crowd && callerOn() && hasTTS()) {
       timers.push(setTimeout(() => {
         if (myGen !== gen || !callerOn()) return;
-        try { const c = utter(crowd, { crowd: true }); c.onend = c.onerror = () => { if (myGen === gen) duckMusic(false); }; speakAfterCancel(c, myGen); note("crowd", crowd); } catch { duckMusic(false); }
+        try { const c = utter(crowd, { crowd: true }); c.onend = c.onerror = () => { if (myGen === gen) duckMusic(false); }; speakNowOrAfterCancel(c, myGen); note("crowd", crowd); } catch { duckMusic(false); }
       }, 120));
     } else duckMusic(false);
   };
   const url = slot != null && voiceSlots[String(slot)];
-  if (url) {
+  if (url && typeof Audio !== "undefined") {
     try {
-      slotAudio = new Audio(url); slotAudio.volume = Math.min(1, settings.voice * effMaster());
-      slotAudio.onended = afterCaller; slotAudio.onerror = () => speakTTS(text, afterCaller, myGen);
-      slotAudio.play().catch(() => speakTTS(text, afterCaller, myGen)); note("slot", url); return;
+      if (!sharedSlotAudio) { sharedSlotAudio = new Audio(); sharedSlotAudio.preload = "auto"; sharedSlotAudio.playsInline = true; }
+      sharedSlotAudio.muted = false;
+      sharedSlotAudio.src = url;
+      sharedSlotAudio.volume = Math.min(1, settings.voice * effMaster());
+      sharedSlotAudio.currentTime = 0;
+      sharedSlotAudio.onended = afterCaller;
+      sharedSlotAudio.onerror = () => speakTTS(text, afterCaller, myGen, immediate);
+      const p = sharedSlotAudio.play();
+      if (p && p.catch) p.catch(() => speakTTS(text, afterCaller, myGen, immediate));
+      note("slot", url);
+      return true;
     } catch {}
   }
-  speakTTS(text, afterCaller, myGen);
+  return speakTTS(text, afterCaller, myGen, immediate);
 }
-function speakTTS(text, done, myGen) {
-  if (!hasTTS()) { done(); return; }
+function speakTTS(text, done, myGen, immediate = false) {
+  if (!hasTTS()) { done(); return false; }
   try {
     const u = utter(text);
     let finished = false;
     const end = () => { if (finished) return; finished = true; done(); };
     u.onend = end;
     u.onerror = end;
-    speakAfterCancel(u, myGen); note("caller", text);
+    speakNowOrAfterCancel(u, myGen, immediate); note("caller", text);
     armKeepAlive(myGen);
     // Safety net: if the engine never fires onend (some mobile browsers), still let the crowd answer.
     const est = 700 + text.length * 62;
     timers.push(setTimeout(() => { if (myGen === gen && hasTTS() && !speechSynthesis.speaking) end(); }, est + 1500));
-  } catch { done(); }
+    return true;
+  } catch { done(); return false; }
 }
 
 /** Ball call: British rhyme via speech, then the crowd call-and-response (voice + synth effect) where the call has one. */
@@ -177,8 +198,11 @@ export function callBall(n) {
   if (!c) return;
   callOut(c.say, { slot: String(n), crowd: c.crowd, crowdFx: c.fx });
 }
-/** Eyes down / start of game. */
-export function callOpener(text) { callOut(text, { slot: "eyesDown", fx: "drum" }); }
+/** Eyes down / start of game. Deduplicates a server eyesdown broadcast right after armCallerForStart(). */
+export function callOpener(text, { immediate = false } = {}) {
+  if (!immediate && performance.now() - lastOpenerAt < OPENER_DEDUPE_MS) return false;
+  return callOut(text, { slot: "eyesDown", fx: "drum", immediate });
+}
 /** Win: caller announcement + pub crowd cheer/clap burst (Line / Two Lines / Full House). */
 export function callWin(text, stage, slot) { callOut(text, { slot: slot || "win" + stage, crowdFx: stage >= 3 ? "cheerBig" : "cheer" }); }
 
@@ -314,11 +338,11 @@ export function mountCallerToggle(host) {
     const turningOn = !callerOn();
     setCallerOn(turningOn); paint();
     if (turningOn && callerOn() && hasTTS()) {
-      // Short spoken check so the player hears the caller is working.
+      // Short spoken check synchronously inside the tap so iPhone unlocks speech straight away.
       try {
         const wasBusy = cancelTTSIfBusy(); if (wasBusy) cancelledAt = performance.now();
         const u = utter("Eyes down, caller on!");
-        speakAfterCancel(u);
+        speakNowOrAfterCancel(u, undefined, true);
         note("caller", "Eyes down, caller on!");
       } catch {}
     }
@@ -328,4 +352,4 @@ export function mountCallerToggle(host) {
   return b;
 }
 
-if (typeof window !== "undefined") window.__bingoCallerVoice = { log, callerOn, setCallerOn, unlockCaller, callBall, callOut, stopCaller, playFx, get voices() { return { caller: callerVoice && callerVoice.name, crowd: crowdVoice && crowdVoice.name }; } };
+if (typeof window !== "undefined") window.__bingoCallerVoice = { log, callerOn, setCallerOn, unlockCaller, armCallerForStart, callOpener, callBall, callOut, stopCaller, playFx, get voices() { return { caller: callerVoice && callerVoice.name, crowd: crowdVoice && crowdVoice.name }; } };
