@@ -234,6 +234,7 @@ export function handleFalseCallBeat(m, opts = {}) {
   const name = String(m.name || "Someone").slice(0, 20);
   const pauseMs = Number(m.pauseMs) || 2000;
   if (m.beat === "false_call") {
+    try { window.BingoAoa?.miss(); } catch {}
     const line = m.line || nextBanter();
     const reaction = nextReaction();
     // 1st false call by that player this game: anonymous "FALSE CALL!"; 2nd onwards: "FALSE CALL! — Name".

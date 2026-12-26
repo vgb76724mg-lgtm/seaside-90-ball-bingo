@@ -182,7 +182,7 @@ function handle(m) {
     m.called.slice(-6, -1).reverse().forEach(n => { const s = document.createElement("span"); s.textContent = n; s.style.setProperty("--c", ballColour(n)); rec.appendChild(s); });
     if (m.status === "waiting" && !m.called.length) { drum.setCalled([]); showBall(null); CV.stopCaller(); }
   }
-  else if (m.t === "eyesdown") { A.gong(); CV.showLine($("bubble"), m.line + " " + BANTER.line1); { const c = $("caller"); c.classList.remove("talk"); void c.offsetWidth; c.classList.add("talk"); } CV.callOpener(m.line + " " + BANTER.line1); drum.kick(); }
+  else if (m.t === "eyesdown") { A.gong(); window.BingoAoa?.startBell(); CV.showLine($("bubble"), m.line + " " + BANTER.line1); { const c = $("caller"); c.classList.remove("talk"); void c.offsetWidth; c.classList.add("talk"); } CV.callOpener(m.line + " " + BANTER.line1); drum.kick(); }
   else if (m.t === "ball") {
     drum.kick(); A.tick(); A.ballTumble(0.7); // hollow bingo balls rattle in the cage, chute-pop lands with the ball
     setTimeout(() => {
@@ -195,7 +195,7 @@ function handle(m) {
   else if (m.t === "checking" || m.t === "bogus") { /* legacy beats retired: false calls use the snappy falsecall flow (JS47) */ }
   else if (m.t === "freshstart") { toast("📲 " + m.name + " joined — fresh game, everyone gets new tickets!", 3200); }
   else if (m.t === "win") {
-    A.winSound(m.stage); celebrateWin(m.stage, 7000); if (m.stage >= 3) { aoa.playCashDrawer(); aoa.playCoinTrough(12); } else aoa.playCoinClink(3);
+    A.winSound(m.stage); window.BingoAoa?.win(m.stage); celebrateWin(m.stage, 7000); if (m.stage >= 3) { aoa.playCashDrawer(); aoa.playCoinTrough(12); } else aoa.playCoinClink(3);
     if (m.stage >= 2) aoa.playCoinCascade(m.stage >= 3); else aoa.playCoinClink(3);
     { const winText = m.line + " " + m.name + " wins " + m.stageName + "!" + (m.stage === 1 ? " " + BANTER.line2 : m.stage === 2 ? " " + BANTER.full : "");
       // OLL-355: spoken winner announcement + pub crowd cheer/clap burst (bigger on Full House).

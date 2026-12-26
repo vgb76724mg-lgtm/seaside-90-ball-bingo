@@ -8,8 +8,11 @@ const audioListeners = new Set();
 export function subscribeAudio(fn) { audioListeners.add(fn); return () => audioListeners.delete(fn); }
 function effMaster() { return settings.muted ? 0 : Math.max(0, Math.min(1, typeof settings.master === "number" ? settings.master : 0.85)); }
 function targetMusicGain() { return settings.music * effMaster() * 0.28 * duckFactor; }
+export const musicDucked = () => duckFactor < 1;
 export function duckMusic(on) {
   duckFactor = on ? 0.3 : 1;
+  // Shared background tunes duck with the seaside music whenever the caller voice speaks.
+  try { window.dispatchEvent(new CustomEvent("bingo90:duck", { detail: !!on })); } catch {}
   if (musicGain && ctx) {
     try { musicGain.gain.setTargetAtTime(targetMusicGain(), ctx.currentTime, on ? 0.08 : 0.28); } catch {}
   }
@@ -68,8 +71,20 @@ export function fanfare(stage = 1) {
 // Cheerful seaside-organ waltz loop (original): I - vi - IV - V in C, oom-pah-pah.
 const CHORDS = [[261.6, 329.6, 392], [220, 261.6, 329.6], [174.6, 220, 261.6], [196, 246.9, 293.7]];
 const MELODY = [784, 659.3, 784, 880, 784, 659.3, 698.5, 659.3, 587.3, 659.3, 698.5, 784];
+// When the shared rotating Perp Boy tunes are the background bed, the Music switch controls that bed
+// instead of starting the old seaside-organ waltz on top of it.
+let sharedBed = false;
+const SHARED_BED = { sharedBed: true };
+export function useSharedBed(on) { sharedBed = !!on; }
 export function startMusic() {
-  unlock(); if (!ctx || musicTimer) return;
+  unlock();
+  if (sharedBed) {
+    if (musicTimer) return;
+    musicTimer = SHARED_BED;
+    audioListeners.forEach((fn) => { try { fn(); } catch {} });
+    return;
+  }
+  if (!ctx || musicTimer) return;
   audioListeners.forEach((fn) => { try { fn(); } catch {} });
   const beat = 0.36;
   musicTimer = setInterval(() => {
@@ -81,7 +96,7 @@ export function startMusic() {
     musicStep++;
   }, beat * 1000);
 }
-export function stopMusic() { clearInterval(musicTimer); musicTimer = null; audioListeners.forEach((fn) => { try { fn(); } catch {} }); }
+export function stopMusic() { if (musicTimer && musicTimer !== SHARED_BED) clearInterval(musicTimer); musicTimer = null; audioListeners.forEach((fn) => { try { fn(); } catch {} }); }
 export const musicPlaying = () => !!musicTimer;
 
 // ---- Hollow plastic bingo balls (100% original procedural WebAudio): balls rattling in the cage

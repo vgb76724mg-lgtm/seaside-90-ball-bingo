@@ -88,7 +88,9 @@ function shuffleBag(name, items) {
   return pick;
 }
 
+function noteCallerClip(on) { try { window.dispatchEvent(new CustomEvent("bingo90:callerclip", { detail: !!on })); } catch {} }
 export function stopCallerClip() {
+  noteCallerClip(false);
   clipPlayGen++;
   const src = currentSource; currentSource = null;
   if (src) { try { src.stop(0); } catch {} }
@@ -121,8 +123,11 @@ function playViaSharedEl(url, vol) {
     sharedEl.src = url;
     sharedEl.volume = vol;
     sharedEl.currentTime = 0;
+    sharedEl.onended = () => noteCallerClip(false);
+    sharedEl.onerror = () => noteCallerClip(false);
     const p = sharedEl.play();
-    if (p && typeof p.catch === "function") p.catch(() => {});
+    if (p && typeof p.catch === "function") p.catch(() => noteCallerClip(false));
+    noteCallerClip(true);
     return true;
   } catch { return false; }
 }
@@ -151,8 +156,9 @@ export function playCallerClip(key) {
           src.connect(g);
           g.connect(c.destination);
           currentSource = src;
-          src.onended = () => { if (currentSource === src) currentSource = null; };
+          src.onended = () => { if (currentSource === src) { currentSource = null; noteCallerClip(false); } };
           src.start(0);
+          noteCallerClip(true);
           return;
         } catch {}
       }

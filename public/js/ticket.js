@@ -220,17 +220,17 @@ function handle(m) {
     paintWaiting();
     updateClaim();
   } else if (m.t === "ball") { setBall(m.n, true); $("callTxt").textContent = m.call; if (navigator.vibrate) try { navigator.vibrate(60); } catch {} }
-  else if (m.t === "eyesdown") { $("callTxt").textContent = m.line; }
+  else if (m.t === "eyesdown") { $("callTxt").textContent = m.line; window.BingoAoa?.startBell(); }
   else if (m.t === "count_result") { if (!m.ok) { toast(m.msg, 2800); selCnt(); } else if (m.nextGame) toast("Fresh tickets for the next game ✔", 1800); }
   else if (m.t === "claim_result" && !m.ok) {
     if (m.falseCall) return; // the hall-wide FALSE CALL banner + crowd lap covers it (no duplicate toast)
-    if (m.quiet) { A.playFalseCallPart1(); quietFalseCallToast(toast, m.msg); return; } // quick invalid claim: Part 1 buzzer only
+    if (m.quiet) { A.playFalseCallPart1(); window.BingoAoa?.miss(); quietFalseCallToast(toast, m.msg); return; } // quick invalid claim: Part 1 buzzer only
     A.falseCallTwoParts(); toast(m.msg === BANTER.bogus ? "Not yet — false call! 🙈 " + m.msg : m.msg, 3000);
   }
   else if (m.t === "falsecall") { handleFalseCallBeat(m, { eyesDownSound: false }); } // phones hear the crowd lap; the TV calls "Eyes down!"
   else if (m.t === "freshstart") { toast("📲 " + m.name + " joined — fresh game, new tickets for everyone!", 3200); }
   else if (m.t === "win") {
-    A.winSound(m.stage); celebrateWin(m.stage, 6500); aoa.playTillKaChing(m.stage >= 3 ? 6 : m.stage >= 2 ? 5 : 4);
+    A.winSound(m.stage); window.BingoAoa?.win(m.stage); celebrateWin(m.stage, 6500); aoa.playTillKaChing(m.stage >= 3 ? 6 : m.stage >= 2 ? 5 : 4);
     const mine = m.pid === pid;
     const winners = Array.isArray(m.winners) && m.winners.length ? m.winners : [{ pid: m.pid, prize: m.prize }];
     const iWon = winners.some(w => w.pid === pid);
