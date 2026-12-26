@@ -1,5 +1,5 @@
 <!doctype html><html lang="en-GB"><head><meta charset="utf-8"><link rel="icon" href="/favicon.svg"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Seaside 90-Ball Bingo — TV</title><link rel="stylesheet" href="/css/bingo.css?v=spk1"><link rel="stylesheet" href="/css/tv.css?v=spk1"></head>
+<title>Seaside 90-Ball Bingo — TV</title><link rel="stylesheet" href="/css/bingo.css?v=dab6"><link rel="stylesheet" href="/css/tv.css?v=dab6"></head>
 <body class="tv">
 <header class="top">
   <div class="brand big">Arcades on Acid · Seaside 90-Ball Bingo</div>
@@ -22,7 +22,7 @@
   </section>
   <section class="boardBox"><div class="board" id="board"></div></section>
   <section class="join">
-    <div class="qrCard"><img id="qr" alt="Scan to join"><div class="scan">📱 Point your phone camera here!</div></div>
+    <div class="qrCard"><img id="qr" alt="Scan to join"><div class="scan">Bingo — Play Now! Scan 📸</div></div>
     <div class="roomCode">Room <b id="code">····</b></div>
     <div class="url" id="url"></div>
     <div class="oneToGo" id="oneToGo" hidden></div>
@@ -30,6 +30,7 @@
   </section>
 </main>
 <div class="winner-banner tvbanner" id="winnerBanner" hidden></div>
+<button type="button" class="cornerQr" id="cornerQr" data-testid="corner-qr" hidden aria-label="Bingo — Play Now! Scan — tap for the big QR"><img id="cornerQrImg" alt="Scan to join"><span class="cqLbl">Bingo — Play Now! 📸</span><span class="cqScan">Scan 📸</span></button>
 <footer class="controls">
   <button class="btn sun" id="start">▶ Eyes Down!</button>
   <button class="btn" id="next">Next Ball</button>
@@ -57,7 +58,7 @@
   <div><button class="btn sun" id="saveSlots">Save voice slots</button> <button class="btn" id="closeDrawer">Close</button></div>
 </aside>
 <div class="opener" id="opener"><div class="openerInner"><div class="openerCopy"><div class="brand huge">Seaside 90-Ball Bingo</div><p>Free play — fun points only. No money, ever.</p><button class="btn sun hugebtn" id="openHall">🎡 Open the Bingo Hall</button></div>
-<div class="tvQrCard openerQr" id="openerQrCard"><img id="openerQr" alt="Scan with phone to play"><div class="tvQrLabel">📱 Scan with phone to play</div><div class="tvQrRoom">Room <b id="openerCode">····</b></div></div></div></div>
-<div class="intervalQr" id="intervalQr" hidden aria-live="polite"><div class="tvQrCard intervalQrCard"><div class="intervalKicker" id="intervalKicker">NEXT GAME</div><img id="intervalQrImg" alt="Scan to join next game"><div class="tvQrLabel" id="intervalLabel">📱 Scan to join next game</div><div class="tvQrRoom">Room <b id="intervalCode">····</b></div><div class="intervalHint">Point your phone camera here · no app, no login</div></div></div>
-<script type="module" src="/js/tv.js?v=dab4"></script>
+<div class="tvQrCard openerQr" id="openerQrCard"><img id="openerQr" alt="Scan with phone to play"><div class="tvQrLabel">Bingo — Play Now! Scan 📸</div><div class="tvQrRoom">Room <b id="openerCode">····</b></div></div></div></div>
+<div class="intervalQr" id="intervalQr" hidden aria-live="polite"><div class="tvQrCard intervalQrCard"><div class="intervalKicker" id="intervalKicker">NEXT GAME</div><img id="intervalQrImg" alt="Scan to join next game"><div class="tvQrLabel" id="intervalLabel">Bingo — Play Now! Scan 📸</div><div class="tvQrRoom">Room <b id="intervalCode">····</b></div><div class="intervalHint">Point your phone camera here · no app, no login</div></div></div>
+<script type="module" src="/js/tv.js?v=dab6"></script>
 </body></html>

@@ -82,6 +82,26 @@ export function lanAddresses() {
 export function createBingoServer() {
   const app = express();
   const rooms = new Map();
+  // 1-tap "Save to Contacts" card (vCard 3.0, CRLF line endings for iOS Contacts). Public Hub link only (JS47).
+  const AOA_VCARD = [
+    "BEGIN:VCARD",
+    "VERSION:3.0",
+    "N:;Arcades on Acid — Bingo;;;",
+    "FN:Arcades on Acid — Bingo",
+    "ORG:Arcades on Acid",
+    "item1.URL:https://arcades-on-acid-hub.onrender.com/?game=bingo",
+    "item1.X-ABLabel:Seaside Bingo",
+    "NOTE:Seaside Bingo & free pub arcade games — tap the link to pick your game! (JS47)",
+    "END:VCARD",
+    ""
+  ].join("\r\n");
+  app.get("/arcades-on-acid.vcf", (_req, res) => {
+    res.setHeader("Content-Type", "text/vcard; charset=utf-8");
+    res.setHeader("Content-Disposition", 'attachment; filename="Arcades-on-Acid.vcf"');
+    res.setHeader("Cache-Control", "public, max-age=3600");
+    res.send(AOA_VCARD);
+  });
+
   app.use(speedStatic([path.join(ROOT, "public")])); // lighter WebP avatars + 1-day image/audio cache (JS47)
   app.use("/shared", express.static(path.join(ROOT, "shared")));
   app.use(express.static(path.join(ROOT, "public"), { extensions: ["html"], setHeaders: keepMediaCache }));

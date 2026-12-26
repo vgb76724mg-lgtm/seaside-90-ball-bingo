@@ -30,7 +30,7 @@ function paintQR() {
   $("qr").src = "/qr.svg?text=" + encodeURIComponent(joinUrl());
   $("url").textContent = joinUrl();
   // Same offline QR (local /qr.svg) on the start-menu opener card and the between-games card.
-  for (const id of ["openerQr", "intervalQrImg"]) { const el = $(id); if (el) el.src = $("qr").src; }
+  for (const id of ["openerQr", "intervalQrImg", "cornerQrImg"]) { const el = $(id); if (el) el.src = $("qr").src; }
   for (const id of ["openerCode", "intervalCode"]) { const el = $(id); if (el) el.textContent = code; }
 }
 // Between-games / lobby interval: big "Scan to join next game" card once the game is over,
@@ -230,7 +230,11 @@ CV.mountCallerToggle($("bingoVolSlot").parentElement); // OLL-355 caller voice O
   setInterval(() => {
     const playing = !!state && (state.status === "playing" || state.status === "running" || state.status === "drawing");
     const popOpen = $("intervalQr") && !$("intervalQr").hidden;
-    join.classList.toggle("qrTucked", (playing && narrow()) || popOpen); // never two QRs at once
+    // 26 Dec 2026 (JS47): big QR until Eyes Down; while balls are drawing the big side QR shrinks into the corner badge
+    // (landscape TV and portrait phone alike). Back to big when the game ends / returns to the lobby.
+    join.classList.toggle("qrTucked", playing || popOpen); // never two QRs at once
+    const cq = $("cornerQr");
+    if (cq) cq.hidden = !(playing && !popOpen && !$("opener"));
     if (playing && !wasPlaying && narrow()) window.scrollTo(0, 0);
     wasPlaying = playing;
   }, 400);
@@ -287,4 +291,14 @@ import("/js/pubBots.js?v=pub1").then(({ mountPubBots }) => {
     if (strip && recent && strip.previousElementSibling !== recent) recent.after(strip);
     window.dispatchEvent(new Event("resize")); };
   setTimeout(fit, 300); setTimeout(fit, 1500);
+}
+
+// Corner QR badge: tap it to pop the full-size join card for latecomers (same as the header 📱 QR button).
+{ const cq = $("cornerQr"); if (cq) cq.onclick = () => { const btn = $("tvQrBtn"); if (btn) btn.click(); }; }
+// Portrait host bar height -> corner badge sits just above the sticky ▶ Eyes Down! bar.
+{
+  const f = document.querySelector("footer.controls");
+  const sync = () => { if (f) document.documentElement.style.setProperty("--tvBarH", Math.ceil(f.getBoundingClientRect().height) + "px"); };
+  if (f && window.ResizeObserver) new ResizeObserver(sync).observe(f);
+  sync(); window.addEventListener("resize", sync);
 }

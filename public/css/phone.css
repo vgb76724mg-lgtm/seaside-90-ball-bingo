@@ -177,3 +177,29 @@ body.play .pcaller .callerToggle{margin-left:0}
   body.play:has(.dockCall:not([hidden])){padding-bottom:calc(210px + env(safe-area-inset-bottom))}
   .ticket-wrap{scroll-margin-bottom:140px}
 }
+
+/* TV QR sign-in card for brand-new phones (26 Dec 2026, JS47): Name + Acid Wallet card first, with a smaller
+   secondary 1-tap "Play as Guest" sitting just above the pinned JOIN THE GAME button, both within thumb reach. */
+/* QR join card: name required, wallet made automatically (26 Dec 2026, JS47). */
+body.qrSignin #soloNote{font-size:20px;font-weight:900;color:#ffe08a;margin:6px 0 2px}
+body.qrSignin .aoaWalletCard #wcSave{display:none}
+body.qrSignin .aoaWalletCard .wcNote{display:none}
+body.qrSignin .aoaWalletCard #wcName.needsName{border-color:#ff6b8a;box-shadow:0 0 0 3px #ff6b8a66}
+.qrNameNudge{margin:6px 0 2px;padding:6px 10px;border-radius:10px;background:#ff4f9a;color:#fff;font-weight:900;font-size:16px;text-align:center}
+.qrNameNudge[hidden]{display:none}
+
+/* QR sign-in: compact wallet card so the whole card, Play as Guest and JOIN all fit on one 390x844 phone screen. */
+@media (max-width:820px){
+  body.qrSignin #joinScreen{gap:8px}
+  body.qrSignin #joinScreen .soloEscape{margin:4px 0 0;min-height:46px;font-size:20px}
+  body.qrSignin .aoaWalletCard{margin:4px auto;padding:8px 10px}
+  body.qrSignin .aoaWalletCard label{margin:4px 0 2px}
+  body.qrSignin .aoaWalletCard input[type=text]{min-height:44px;padding:7px 10px}
+  body.qrSignin .aoaWalletCard .wcCast{gap:5px;margin:4px 0}
+  body.qrSignin .aoaWalletCard .wcCast button{min-height:52px;padding:2px}
+  body.qrSignin .aoaWalletCard .wcCast img{width:36px;height:36px}
+  body.qrSignin .aoaWalletCard .wcBtns{margin-top:4px}
+  body.qrSignin .aoaWalletCard .wcNote{font-size:12px}
+  body.qrSignin #joinScreen h2, body.qrSignin #joinScreen .names, body.qrSignin #joinScreen #nameIn,
+  body.qrSignin #joinScreen .counts, body.qrSignin #joinScreen .cntNote{display:none}
+}

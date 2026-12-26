@@ -245,3 +245,8 @@ body.phone #falseCallBanner .fcTitle{font-size:clamp(18px,5.2vw,24px)}
 body.phone #falseCallBanner .fcSub{font-size:clamp(13px,3.8vw,17px)}
 /* If the caller strip is scrolled off screen (solo phone), pin the false-call banner just under the top edge. */
 #falseCallBanner.fcFixed,body.phone #falseCallBanner.fcFixed,body.tv #falseCallBanner.fcFixed{position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));bottom:auto;height:auto;min-height:62px;z-index:55}
+
+/* Tickets 1–6 strip on /ticket (26 Dec 2026, JS47): crisp gap under the pub/stage rows, and when the page scrolls the
+   strip sticks just below the sticky top bar (Invite / ⚙️ / caller row) instead of sliding underneath it and getting clipped. */
+body.phone #gameScreen .tkPick{margin-top:4px;padding:4px 0 3px}
+body.phone #gameScreen .tkPick{position:sticky;top:calc(var(--ticketBarH, 112px) + 2px);z-index:31;background:#0b1f3af2;border-radius:12px}

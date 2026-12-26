@@ -9,6 +9,7 @@ import { STAGES, BANTER } from "/shared/bingo.js";
 import { handleFalseCallBeat, quietFalseCallToast } from "/js/false-call.js?v=dab4";
 import { setupOptionsMenu, paintCounts } from "/js/options.js?v=dab2";
 import { bindInviteButton } from "/js/inviteShare.js";
+import { saveProfile } from "/js/aoaProfile.js";
 import { mountJoinWallet, mountGameWallet, paintGameWallet, winnerCelebration, creditWinOnce, getProfile, ownerBits, isReservedOwnerName, RESERVED_NAME_MSG } from "/js/aoaWalletUI.js";
 
 const $ = id => document.getElementById(id);
@@ -89,10 +90,38 @@ function syncBetweenNudge() {
   $("bgPlus").disabled = me.count >= maxTickets;
 }
 selNames(); selAv(); selCnt();
+// QR join card (26 Dec 2026, JS47): one simple step — type your name (required), pick a look if you like, JOIN.
+// Their Acid Wallet is created quietly in the background; no Guest route, so everyone in the hall has a name.
+function qrChosenLook() {
+  const sel = document.querySelector("#aoaWalletCard .wcCast button.sel");
+  if (!sel) return {};
+  if (sel.dataset.s === "selfie") { const img = sel.querySelector("img"); return { selfie: img ? img.src : undefined, useSelfie: true }; }
+  return { sprite: sel.dataset.s, useSelfie: false };
+}
+function qrNudge(msg) {
+  const n = document.getElementById("qrNameNudge"); if (n) { n.textContent = msg; n.hidden = false; }
+  const inp = document.getElementById("wcName"); if (inp) { inp.focus(); inp.classList.add("needsName"); }
+}
+function qrJoinWithName() {
+  const inp = document.getElementById("wcName");
+  const nm = String(inp ? inp.value : "").trim().slice(0, 16);
+  if (!nm) { qrNudge("Pop your name in so everyone knows who's playing!"); return false; }
+  const res = saveProfile({ name: nm, ...qrChosenLook() });
+  if (!res.ok) { qrNudge(res.msg || RESERVED_NAME_MSG); if (walletUI && res.reserved) walletUI.showError(res.msg); return false; }
+  me.name = res.profile.name; saveMe(); qrSignin = false;
+  return true;
+}
 $("joinBtn").onclick = () => {
   A.unlock();
+  if (qrSignin && room && !getProfile().hasProfile) {
+    if (!qrJoinWithName()) return;
+    connect(); return;
+  }
   if (!room) { room = $("codeIn").value.trim().toUpperCase(); if (room.length !== 4) { $("err").textContent = "Type the 4 letters shown on the TV"; return; } pid = localStorage.getItem("bingo90.pid." + room); }
   const wpNow = getProfile();
+  // Name typed into the Acid Wallet card but not saved yet still counts as their chosen name.
+  const wcName = document.getElementById("wcName");
+  if (!wpNow.hasProfile && wcName && wcName.value.trim()) me.name = wcName.value.trim().slice(0, 16);
   if (wpNow.hasProfile && (!me.name || me.name === avatarById(me.avatar).name)) me.name = wpNow.name;
   if (!me.name) me.name = avatarById(me.avatar).name;
   if (isReservedOwnerName(me.name) && !wpNow.owner) { $("err").textContent = RESERVED_NAME_MSG; walletUI.openEditor(); walletUI.showError(RESERVED_NAME_MSG); return; }
@@ -224,7 +253,24 @@ $("claim").onclick = () => {
 window.__bingoPhone = { tv, get state() { return state; }, get pid() { return pid; } };
 // OLL-346: an invite link /ticket?room=XXXX drops straight onto a live ticket — no code entry, no name/avatar wall.
 // New arrivals send no name, so the server seats them as "Player N" (never "You"); a phone that already sat here rejoins its seat.
-if (room) { $("joinScreen").hidden = true; if (!pid) me.name = ""; const wpAuto = getProfile(); if (wpAuto.hasProfile && !(isReservedOwnerName(wpAuto.name) && !wpAuto.owner)) me.name = wpAuto.name; else if (wpAuto.hasProfile) $("joinScreen").hidden = false; if ($("joinScreen").hidden) connect(); }
+// 26 Dec 2026 (JS47): a brand-new phone scanning the TV QR (no saved Acid Wallet, no seat in this room yet) now sees the
+// simple "what is your name?" card first (room code already known, so no code box). A name is required.
+// Returning phones (saved Acid Wallet, or already seated here) still drop straight onto their live ticket.
+let qrSignin = false;
+if (room) {
+  const wpAuto = getProfile();
+  const reservedBlocked = wpAuto.hasProfile && isReservedOwnerName(wpAuto.name) && !wpAuto.owner;
+  if (!wpAuto.hasProfile && !pid) {
+    qrSignin = true;
+    $("joinScreen").hidden = false; $("gameScreen").hidden = true;
+    document.body.classList.add("qrSignin");
+    const sn = $("soloNote"); if (sn) sn.innerHTML = "You're joining Room <b>" + room + "</b> on the TV. Pop in your name (or set up your Acid Wallet), then tap <b>JOIN THE GAME</b>.";
+  } else {
+    $("joinScreen").hidden = true; if (!pid) me.name = "";
+    if (wpAuto.hasProfile && !reservedBlocked) me.name = wpAuto.name; else if (wpAuto.hasProfile) $("joinScreen").hidden = false;
+    if ($("joinScreen").hidden) connect();
+  }
+}
 
 // One-tap Invite Friend: shares this room's ticket join link with mates.
 bindInviteButton($("inviteFriend"), "Seaside 90-Ball Bingo", () => (room ? location.origin + "/ticket?room=" + room : ""));
@@ -246,9 +292,11 @@ function paintWaiting() {
 
 // ---- Acid Wallet profile pickup (25 Dec 2026, JS47) ----
 const walletUI = mountJoinWallet({
-  host: $("joinScreen").querySelector("h2"),
+  host: $("codeBox"), // before the code box, so the wallet card stays visible when the QR already knows the room (26 Dec 2026)
   nameInput: $("nameIn"),
-  onSaved(p) { me.name = p.name; if (!p.selfie && p.sprite) { /* cast sprite choice stays local to the wallet */ } saveMe(); $("err").textContent = ""; },
+  onSaved(p) { me.name = p.name; if (!p.selfie && p.sprite) { /* cast sprite choice stays local to the wallet */ } saveMe(); $("err").textContent = "";
+    // QR sign-in card: "SAVE & PLAY" means just that — join this room with the saved name straight away.
+    if (qrSignin && !joined && room) { qrSignin = false; connect(); } },
 });
 {
   const wp = getProfile();
@@ -260,6 +308,31 @@ const walletUI = mountJoinWallet({
   });
   // If a saved profile is the reserved owner name on a non-owner phone, ask to add to it.
   if (wp.hasProfile && isReservedOwnerName(wp.name) && !wp.owner) { walletUI.openEditor(); walletUI.showError(RESERVED_NAME_MSG); }
+}
+if (qrSignin) {
+  const sn = $("soloNote"); if (sn) sn.innerHTML = "Joining Room <b>" + room + "</b> — what's your name?";
+  const card = document.getElementById("aoaWalletCard");
+  if (card) {
+    const tidy = () => {
+      const head = card.querySelector(".wcHead"); if (head && head.textContent !== "✏️ YOUR NAME") head.textContent = "✏️ YOUR NAME";
+      const lab = card.querySelector('label[for="wcName"]'); if (lab && lab.textContent !== "Your name") lab.textContent = "Your name";
+      card.querySelectorAll("label").forEach(l => { if (/Your sprite/.test(l.textContent)) l.innerHTML = 'Pick your look <small style="font-weight:400">(optional selfie)</small>'; });
+      const inp = card.querySelector("#wcName");
+      if (inp && !inp.dataset.qrBound) {
+        inp.dataset.qrBound = "1";
+        inp.placeholder = "Type your name";
+        inp.addEventListener("input", () => { const n = document.getElementById("qrNameNudge"); if (n) n.hidden = true; inp.classList.remove("needsName"); });
+        inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("joinBtn").click(); } });
+        if (!document.getElementById("qrNameNudge")) {
+          const n = document.createElement("p"); n.id = "qrNameNudge"; n.className = "qrNameNudge"; n.hidden = true; n.setAttribute("role", "alert");
+          inp.after(n);
+        }
+      }
+    };
+    tidy();
+    new MutationObserver(tidy).observe(card, { childList: true });
+    const inp = card.querySelector("#wcName"); if (inp) setTimeout(() => inp.focus({ preventScroll: true }), 150);
+  }
 }
 // Returning wallet profile on an invite link: send the saved name instead of arriving as "Player N".
 {
@@ -283,3 +356,12 @@ import("/js/pubBots.js?v=pub1").then(({ mountPubBots }) => {
   window.__pubBots = ui;
   if (state) ui.onMessage(state);
 });
+
+// Tickets 1–6 strip: keep it clear of the sticky top bar (Invite / ⚙️ / caller row) when the page is scrolled,
+// so the pills never slide underneath and get their tops clipped (26 Dec 2026, JS47).
+{
+  const bar = document.querySelector("#gameScreen .bar");
+  const syncBar = () => { if (bar) document.documentElement.style.setProperty("--ticketBarH", Math.ceil(bar.getBoundingClientRect().height) + "px"); };
+  if (bar && window.ResizeObserver) new ResizeObserver(syncBar).observe(bar);
+  syncBar(); window.addEventListener("resize", syncBar);
+}

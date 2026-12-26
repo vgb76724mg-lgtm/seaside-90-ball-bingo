@@ -132,7 +132,19 @@ export function mountPubBots({ where, send, controlsHost, stripHost, ownerHost, 
     const hub = document.createElement("a"); hub.className = "optsHubLink"; hub.href = "https://arcades-on-acid-hub.onrender.com/";
     hub.dataset.testid = "menu-arcade-hub"; hub.textContent = "← Arcade Hub";
     const card = menuHost.parentNode; const done = card.querySelector(".optsClose");
-    if (done) card.insertBefore(hub, done); else card.appendChild(hub);
+    const contact = card.querySelector('[data-testid="menu-save-contact"]');
+    if (contact) card.insertBefore(hub, contact); else if (done) card.insertBefore(hub, done); else card.appendChild(hub);
+  }
+  // Joined /ticket phones: same ← Arcade Hub link in the ⚙️ menu, so Save to Contacts sits alongside it there too (JS47).
+  if (where === "ticket") {
+    const card = document.querySelector("#optsMenu .optsCard");
+    if (card && !card.querySelector('[data-testid="menu-arcade-hub"]')) {
+      const hub = document.createElement("a"); hub.className = "optsHubLink"; hub.href = "https://arcades-on-acid-hub.onrender.com/";
+      hub.dataset.testid = "menu-arcade-hub"; hub.textContent = "← Arcade Hub";
+      const contact = card.querySelector('[data-testid="menu-save-contact"]');
+      const done = card.querySelector(".optsClose");
+      if (contact) card.insertBefore(hub, contact); else if (done) card.insertBefore(hub, done); else card.appendChild(hub);
+    }
   }
   let last = null;
   function paintOwner() {
