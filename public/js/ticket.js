@@ -7,9 +7,11 @@ import { AVATARS, avatarById } from "/shared/avatars.js";
 import { paintAutoLook } from "/js/autoDabLook.js";
 import { STAGES, BANTER } from "/shared/bingo.js";
 import { handleFalseCallBeat, quietFalseCallToast } from "/js/false-call.js?v=dab4";
-import { setupOptionsMenu, paintCounts } from "/js/options.js?v=dab2";
+import { setupOptionsMenu, paintCounts } from "/js/options.js?v=vcf1";
 import { celebrateWin, stopWinLights, mountWinLightsToggle } from "/js/winLights.js?v=dab7";
 import { bindInviteButton } from "/js/inviteShare.js";
+import { playTicketsCall } from "/js/caller-clips.js?v=dab4";
+import { mountTicketsPopup, TICKETS_DELAY_MS } from "/js/ticketsPopup.js?v=tk1";
 import { saveProfile } from "/js/aoaProfile.js";
 import { mountJoinWallet, mountGameWallet, paintGameWallet, winnerCelebration, creditWinOnce, getProfile, ownerBits, isReservedOwnerName, RESERVED_NAME_MSG } from "/js/aoaWalletUI.js";
 
@@ -72,6 +74,18 @@ $("tkPick").addEventListener("click", e => { const b = e.target.closest(".tkN");
 $("bgMinus").onclick = () => requestCount(me.count - 1);
 $("bgPlus").onclick = () => requestCount(me.count + 1);
 let nudgeWasShown = false;
+// Between-games "TICKETS!" shout + temporary 1–6 drop-down picker, ~3.5s after Full House (26 Dec 2026, JS47).
+// Joined phones normally leave the calling to the TV (settings.voice = 0), so the shout plays here unless this
+// phone is muted / master volume is down, matching the /play behaviour cleanly.
+let ticketsTimer = null;
+const ticketsPopup = mountTicketsPopup({ getCount: () => me.count, getMax: () => maxTickets, onPick: c => requestCount(c) });
+function clearTicketsMoment() { clearTimeout(ticketsTimer); ticketsTimer = null; ticketsPopup.hide(); }
+function playTicketTicketsCall() {
+  if (A.settings.muted || A.settings.callerOn === false || (typeof A.settings.master === "number" && A.settings.master <= 0)) return false;
+  const v = A.settings.voice;
+  if (!v) A.settings.voice = 1;
+  try { return playTicketsCall(); } finally { A.settings.voice = v; }
+}
 function syncBetweenNudge() {
   const n = $("bgNudge"); if (!n) return;
   n.hidden = !(state && state.status === "over" && state.canChangeTickets !== false);
@@ -79,13 +93,17 @@ function syncBetweenNudge() {
   const over = !!(state && state.status === "over" && state.canChangeTickets !== false);
   if (over && !nudgeWasShown) {
     nudgeWasShown = true;
-    setTimeout(() => {
-      const wb = $("winnerBanner");
-      const wait = 7600;
-      setTimeout(() => { if (!n.hidden) n.scrollIntoView({ behavior: "smooth", block: "center" }); }, wait);
-    }, 0);
+    clearTimeout(ticketsTimer);
+    ticketsTimer = setTimeout(() => {
+      ticketsTimer = null;
+      if (n.hidden || !(state && state.status === "over")) return; // a new game started early
+      n.scrollIntoView({ behavior: "smooth", block: "center" });
+      playTicketTicketsCall();
+      ticketsPopup.show();
+    }, TICKETS_DELAY_MS);
   }
-  if (!over) nudgeWasShown = false;
+  if (!over) { nudgeWasShown = false; clearTicketsMoment(); }
+  else if (ticketsPopup.visible) ticketsPopup.paint();
   $("bgPlaying").textContent = "Playing " + me.count + " ticket" + (me.count === 1 ? "" : "s");
   $("bgMinus").disabled = me.count <= 1;
   $("bgPlus").disabled = me.count >= maxTickets;

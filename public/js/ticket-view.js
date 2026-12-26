@@ -6,6 +6,20 @@ import { ticketToGo } from "/shared/bingo.js";
 import { paintPrevCalls } from "/js/prevCalls.js";
 const INKS = ["#ff2e88", "#ff2e88", "#7b2cff", "#0094ff"];
 const AUTO_DAB_NEXT_CALL_MS = 1200; // dab a missed ball as the next number starts being spoken
+// Highlight delay (26 Dec 2026, JS47): Nan's playtest — the helper ring on a newly called number waits
+// 3.5s so players get a proper chance to spot and dab it themselves first. Owner dial 0–6s behind PIN 4444.
+export const HIGHLIGHT_DELAY_KEY = "bingo90.highlightDelayMs";
+export const HIGHLIGHT_DELAY_DEFAULT_MS = 3500;
+export const HIGHLIGHT_DELAY_MAX_MS = 6000;
+export function clampHighlightDelay(ms) {
+  const v = Number(ms);
+  if (!Number.isFinite(v)) return HIGHLIGHT_DELAY_DEFAULT_MS;
+  return Math.max(0, Math.min(HIGHLIGHT_DELAY_MAX_MS, Math.round(v / 500) * 500));
+}
+export function loadHighlightDelay() {
+  try { const raw = localStorage.getItem(HIGHLIGHT_DELAY_KEY); if (raw != null && raw !== "") return clampHighlightDelay(raw); } catch {}
+  return HIGHLIGHT_DELAY_DEFAULT_MS;
+}
 export class TicketView {
   constructor(el, { onDab } = {}) {
     this.el = el; this.tickets = []; this.dabbed = new Set(); this.called = new Set(); this.calledList = []; this.autoDab = false;
@@ -14,6 +28,13 @@ export class TicketView {
     this.opts = { autoSort: false, togo: true, big: false, lastCalled: false };
     this.page = 0; this.pages = 1; this.perPage = 99; this.mode = "normal"; this.fit = false;
     this._ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => this.layout()) : null;
+    // Highlight delay bookkeeping: when each ball was first seen on this phone.
+    this.highlightDelayMs = loadHighlightDelay();
+    this._calledAt = new Map(); this._seenCalled = false; this._hlTimer = null;
+    if (typeof window !== "undefined" && window.addEventListener) {
+      window.addEventListener("bingo90:highlightDelay", e => this.setHighlightDelay(e.detail));
+      window.addEventListener("storage", e => { if (e.key === HIGHLIGHT_DELAY_KEY) this.setHighlightDelay(loadHighlightDelay()); });
+    }
     if (this._ro) this._ro.observe(el);
   }
   setOptions(o) { Object.assign(this.opts, o); this.page = 0; this.render(); }
@@ -75,7 +96,53 @@ export class TicketView {
       this.refresh();
     }, AUTO_DAB_NEXT_CALL_MS);
   }
+  /** Owner dial: how long the helper highlight waits after a ball is called (ms, 0–6000). */
+  setHighlightDelay(ms) {
+    this.highlightDelayMs = clampHighlightDelay(ms);
+    this.refresh();
+  }
+  _stampCalled(prevList, nextList) {
+    const now = Date.now();
+    const old = now - HIGHLIGHT_DELAY_MAX_MS - 1; // "called long ago": highlight straight away
+    const first = !this._seenCalled;
+    this._seenCalled = true;
+    if (!nextList.length) { this._calledAt.clear(); return; }
+    const prefix = prevList.length <= nextList.length && prevList.every((n, i) => nextList[i] === n);
+    if (first || !prefix) {
+      // Page load / rejoin / fresh game snapshot. One ball only = the opening ball just called (start its clock);
+      // a longer list = mid-game rejoin, so older missed numbers highlight immediately (no odd wait on reload).
+      this._calledAt.clear();
+      const rejoin = nextList.length > 1;
+      nextList.forEach(n => this._calledAt.set(n, rejoin ? old : now));
+      return;
+    }
+    const added = nextList.slice(prevList.length);
+    // Live: each newly called ball starts its own clock now. If several arrived at once (missed updates),
+    // only the newest starts now; the earlier ones are treated as already called a while ago.
+    added.forEach((n, i) => this._calledAt.set(n, i < added.length - 1 ? old : now));
+    for (const n of [...this._calledAt.keys()]) if (!nextList.includes(n)) this._calledAt.delete(n);
+  }
+  _highlightReady(n) {
+    if (this.highlightDelayMs <= 0) return true;
+    const at = this._calledAt.get(n);
+    return at == null || Date.now() - at >= this.highlightDelayMs;
+  }
+  _scheduleHighlightRefresh() {
+    clearTimeout(this._hlTimer); this._hlTimer = null;
+    if (this.highlightDelayMs <= 0 || !this.list) return;
+    const now = Date.now();
+    let wait = Infinity;
+    for (const n of this.calledList) {
+      if (this.dabbed.has(n)) continue;
+      const at = this._calledAt.get(n);
+      if (at == null) continue;
+      const left = at + this.highlightDelayMs - now;
+      if (left > 0 && left < wait) wait = left;
+    }
+    if (wait !== Infinity) this._hlTimer = setTimeout(() => { this._hlTimer = null; this.refresh(); }, wait + 15);
+  }
   setCalled(called, opts) {
+    const prevCalledList = this.calledList;
     const prevLen = this.calledList.length;
     const prevLatest = prevLen ? this.calledList[prevLen - 1] : null;
     const timerPending = this._autoTimer != null;
@@ -83,6 +150,7 @@ export class TicketView {
     if (!called.length) { this._ended = false; this._cancelAutoTimer(); }
     this.calledList = [...called];
     this.called = new Set(called);
+    this._stampCalled(prevCalledList, this.calledList);
     const newLen = this.calledList.length;
     if (this._ended) {
       this._sweepAuto(true);
@@ -253,8 +321,12 @@ export class TicketView {
     for (const cell of this.list.querySelectorAll(".tcell.num")) {
       const n = +cell.dataset.n;
       cell.classList.toggle("dabbed", this.dabbed.has(n));
-      cell.classList.toggle("called", this.called.has(n) && !this.dabbed.has(n) && n !== last);
-      cell.classList.toggle("lastcalled", this.opts.lastCalled && n === last);
+      // Helper highlight waits highlightDelayMs after the ball was called (default 3.5s). Dabbing is never delayed.
+      // Delay 0 = the old look: missed earlier balls ringed orange, the current ball not ringed.
+      const open = this.called.has(n) && !this.dabbed.has(n);
+      const ring = this.highlightDelayMs <= 0 ? (open && n !== last) : (open && this._highlightReady(n));
+      cell.classList.toggle("called", ring);
+      cell.classList.toggle("lastcalled", this.opts.lastCalled && n === last && (this.highlightDelayMs <= 0 || (!this.dabbed.has(n) && this._highlightReady(n))));
     }
     this.tickets.forEach((t, ti) => {
       const wrap = this.wrapOf(ti); if (!wrap) return;
@@ -265,6 +337,7 @@ export class TicketView {
       el.classList.toggle("one", togo === 1);
       wrap.classList.toggle("ready", togo === 0);
     });
+    this._scheduleHighlightRefresh();
     this.layout();
     paintPrevCalls(this.calledList, this.tickets.length);
     this.onChange && this.onChange();

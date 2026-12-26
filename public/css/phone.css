@@ -203,3 +203,25 @@ body.qrSignin .aoaWalletCard #wcName.needsName{border-color:#ff6b8a;box-shadow:0
   body.qrSignin #joinScreen h2, body.qrSignin #joinScreen .names, body.qrSignin #joinScreen #nameIn,
   body.qrSignin #joinScreen .counts, body.qrSignin #joinScreen .cntNote{display:none}
 }
+
+/* Between-games "TICKETS!" drop-down 1–6 picker (26 Dec 2026, JS47). Fixed overlay: zero layout shift.
+   z-index 72 sits above the Full House celebration (65–70) but under the ⚙️ Settings menu (75) and the One-Step Welcome Card (9000). */
+.tkPop{position:fixed;left:0;right:0;top:0;z-index:72;display:flex;justify-content:center;padding:calc(8px + env(safe-area-inset-top)) 8px 0;pointer-events:none;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.tkPop[hidden]{display:none}
+.tkPopCard{pointer-events:auto;position:relative;width:min(380px,100%);box-sizing:border-box;padding:10px 12px 12px;border-radius:22px;border:3px solid #ffd23f;background:linear-gradient(180deg,#2a5290 0%,#17335c 45%,#0d2140 100%);color:#fff8e1;box-shadow:0 0 0 2px #ff4f9a66,0 10px 28px #000c,inset 0 2px 0 #ffffff55;transform:translateY(-130%);opacity:0;transition:transform .45s cubic-bezier(.2,1.3,.4,1),opacity .3s ease}
+.tkPopCard::before{content:"";position:absolute;left:10px;right:10px;top:4px;height:38%;border-radius:18px 18px 40% 40%;background:linear-gradient(180deg,#ffffff3d,#ffffff00);pointer-events:none}
+.tkPop.show .tkPopCard{transform:translateY(0);opacity:1}
+.tkPopHead{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;position:relative}
+.tkPopTitle{font-weight:900;font-size:26px;line-height:1.05;color:#ffd23f;text-shadow:0 2px 0 #0008,0 0 14px #ffd23f88;letter-spacing:.02em}
+.tkPopSub{font-weight:800;font-size:14px;color:#fff8e1;margin-top:2px;line-height:1.2}
+.tkPopX{flex:0 0 auto;width:40px;height:40px;border-radius:50%;border:2px solid #ffffff88;background:#0b1f3acc;color:#fff;font-size:26px;font-weight:900;line-height:1;padding:0;cursor:pointer;position:relative}
+.tkPopRow{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:10px;position:relative}
+.tkPopN{min-width:0;height:54px;border-radius:999px;border:3px solid #fff3c4;background:linear-gradient(180deg,#ffe27a 0%,#ffd23f 50%,#f0a91e 100%);color:#1b1206;font:900 28px/1 system-ui,-apple-system,sans-serif;box-shadow:0 4px 0 #0007,inset 0 2px 0 #ffffffaa;cursor:pointer;padding:0;touch-action:manipulation}
+.tkPopN:active{transform:translateY(2px);box-shadow:0 2px 0 #0007}
+.tkPopN.sel{background:linear-gradient(180deg,#8dff7a 0%,#3fd64a 55%,#1fa832 100%);border-color:#fff;color:#062b0c;box-shadow:0 0 0 3px #7cf06b,0 4px 0 #0007,inset 0 2px 0 #ffffffaa}
+.tkPopN:disabled{opacity:.3;cursor:default}
+.tkPopOk{margin-top:8px;text-align:center;font-weight:900;font-size:16px;color:#b9ffb0;position:relative}
+.tkPopOk[hidden]{display:none}
+@media (max-width:340px){.tkPopN{height:48px;font-size:24px}.tkPopTitle{font-size:23px}}
+@media (prefers-reduced-motion:reduce){.tkPopCard{transition:none}}
+

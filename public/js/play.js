@@ -1,4 +1,5 @@
 import { playTicketsCall } from "/js/caller-clips.js?v=dab4";
+import { mountTicketsPopup, TICKETS_DELAY_MS } from "/js/ticketsPopup.js?v=tk1";
 import "/js/freePill.js"; // OLL-345: FREE PLAY pill auto-hides after 30 min of play
 import { aoa, addFairgroundControl, mountBingoVolumePill } from "/js/aoaBingo.js?v=dab4";
 import { Drum, ballColour } from "/js/drum.js";
@@ -10,7 +11,7 @@ import { winOverlay, toast, hintOnce, winnerBanner } from "/js/fx.js";
 import { AVATARS, avatarById } from "/shared/avatars.js";
 import { bindInviteButton } from "/js/inviteShare.js";
 import { makeDraw, generateTickets, verifyClaim, CALLS, BANTER, STAGES } from "/shared/bingo.js";
-import { setupOptionsMenu, paintCounts } from "/js/options.js?v=dab2";
+import { setupOptionsMenu, paintCounts } from "/js/options.js?v=vcf1";
 import { paintAutoLook } from "/js/autoDabLook.js";
 import { winnerCelebration, creditWinOnce, getProfile, ownerBits } from "/js/aoaWalletUI.js";
 import { handleFalseCallBeat, quietFalseCallToast, mountFalseCallDials, loadFalseCallCfg, nextBanter } from "/js/false-call.js?v=dab4";
@@ -158,6 +159,10 @@ document.querySelectorAll(".cnt").forEach(b => b.onclick = () => setTicketCount(
 $("bgMinus").onclick = () => setTicketCount(me.count - 1);
 $("bgPlus").onclick = () => setTicketCount(me.count + 1);
 let nudgeWasShown = false;
+// Between-games "TICKETS!" shout + temporary 1–6 drop-down picker, ~3.5s after Full House (26 Dec 2026, JS47).
+let ticketsTimer = null;
+const ticketsPopup = mountTicketsPopup({ getCount: () => me.count, getMax: () => 6, onPick: c => setTicketCount(c) });
+function clearTicketsMoment() { clearTimeout(ticketsTimer); ticketsTimer = null; ticketsPopup.hide(); }
 function syncBetweenNudge() {
   const n = $("bgNudge"); if (!n) return;
   n.hidden = status !== "over";
@@ -165,13 +170,17 @@ function syncBetweenNudge() {
   const over = status === "over";
   if (over && !nudgeWasShown) {
     nudgeWasShown = true;
-    setTimeout(() => {
-      const wb = $("winnerBanner");
-      const wait = 7600;
-      setTimeout(() => { if (!n.hidden) { n.scrollIntoView({ behavior: "smooth", block: "center" }); playTicketsCall(); } }, wait);
-    }, 0);
+    clearTimeout(ticketsTimer);
+    ticketsTimer = setTimeout(() => {
+      ticketsTimer = null;
+      if (status !== "over" || n.hidden) return; // a new game started early: skip the shout + picker
+      n.scrollIntoView({ behavior: "smooth", block: "center" });
+      playTicketsCall();
+      ticketsPopup.show();
+    }, TICKETS_DELAY_MS);
   }
-  if (!over) nudgeWasShown = false;
+  if (!over) { nudgeWasShown = false; clearTicketsMoment(); }
+  else if (ticketsPopup.visible) ticketsPopup.paint();
   $("bgPlaying").textContent = "Playing " + me.count + " ticket" + (me.count === 1 ? "" : "s");
   $("bgMinus").disabled = me.count <= 1;
   $("bgPlus").disabled = me.count >= 6;

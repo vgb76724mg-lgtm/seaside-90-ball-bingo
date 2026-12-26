@@ -11,6 +11,7 @@ import { bindInviteButton } from "/js/inviteShare.js";
 import { handleFalseCallBeat, mountFalseCallDials, loadFalseCallCfg } from "/js/false-call.js?v=dab4";
 import { getProfile } from "/js/aoaProfile.js";
 import { celebrateWin, stopWinLights, mountWinLightsToggle } from "/js/winLights.js?v=dab7";
+import { playTicketsCall } from "/js/caller-clips.js?v=dab4";
 
 const $ = id => document.getElementById(id);
 const drum = new Drum($("drum"));
@@ -37,6 +38,17 @@ function paintQR() {
 // Between-games / lobby interval: big "Scan to join next game" card once the game is over,
 // shown after the Full House celebration has cleared; tucked away while balls are drawing.
 let intervalTimer = null, lastStatus = null;
+// Between-games "TICKETS!" shout on the TV, ~3.5s after Full House (26 Dec 2026, JS47). Respects caller/mute settings.
+let tvTicketsTimer = null, tvTicketsStatus = null;
+function updateTicketsShout(m) {
+  const over = m.status === "over";
+  if (!over) { clearTimeout(tvTicketsTimer); tvTicketsTimer = null; tvTicketsStatus = m.status; return; }
+  if (tvTicketsStatus !== "over" && tvTicketsStatus !== null) {
+    clearTimeout(tvTicketsTimer);
+    tvTicketsTimer = setTimeout(() => { tvTicketsTimer = null; if (state && state.status === "over") playTicketsCall(); }, 3500);
+  }
+  tvTicketsStatus = m.status;
+}
 function updateIntervalQr(m) {
   const box = $("intervalQr"); if (!box) return;
   const over = m.status === "over";
@@ -157,6 +169,7 @@ function handle(m) {
     if (state && m.gameId != null && state.gameId != null && m.gameId !== state.gameId) { stopWinLights(); A.betweenRoundsBell(); }
     state = m;
     updateIntervalQr(m);
+    updateTicketsShout(m);
     renderStages(m.stage, m.status); renderPlayers(m.players); paintBoard($("board"), m.called); renderOneToGo(m);
     document.querySelectorAll("#maxPick .mx").forEach(b => b.classList.toggle("sel", +b.dataset.m === (m.maxTickets || 6)));
     $("count").textContent = m.called.length + " / 90 called";
