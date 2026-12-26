@@ -294,6 +294,7 @@ function onHostMsg(m) {
   }
   if (m.status === "over" && status !== "over") window.__bingoFeedback?.onGameEnd?.(); // OLL-349
   called = m.called.slice(); stage = m.stage; status = m.status; caller = m.caller || caller;
+  if (Number.isFinite(m.highlightDelayMs)) { try { localStorage.setItem("bingo90.highlightDelayMs", String(m.highlightDelayMs)); } catch {} tv.setHighlightDelay(m.highlightDelayMs); try { window.dispatchEvent(new CustomEvent("bingo90:highlightDelay", { detail: m.highlightDelayMs })); } catch {} }
   paintHall(m);
   if (default2Pending && live.pid) applyDefault2(document.querySelectorAll("#tickets .ticket-wrap").length || null);
   tv.stage = stage; tv.setCalled(called, { ended: status === "over" }); drum.setCalled(called);
@@ -376,3 +377,6 @@ import("/js/pubBots.js?v=pub1").then(({ mountPubBots }) => {
   setTimeout(keepClear, 200); window.addEventListener("resize", keepClear);
   window.__pubBots = ui;
 });
+
+// Highlight delay set on this phone's owner dial -> share it with the whole room (TV + every ticket) (JS47).
+window.addEventListener("bingo90:highlightDelaySet", (e) => { try { liveSendMe({ t: "highlightDelay", ms: Number(e.detail), pin: "4444" }); } catch {} });

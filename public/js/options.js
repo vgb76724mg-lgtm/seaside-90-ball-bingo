@@ -88,8 +88,10 @@ function mountHighlightDelayDial(card, before) {
     const ms = clampHighlightDelay(parseFloat($("hlDelay").value) * 1000);
     try { localStorage.setItem(HIGHLIGHT_DELAY_KEY, String(ms)); } catch {}
     try { window.dispatchEvent(new CustomEvent("bingo90:highlightDelay", { detail: ms })); } catch {}
+    try { window.dispatchEvent(new CustomEvent("bingo90:highlightDelaySet", { detail: ms })); } catch {}
     paintDial();
   };
+  window.addEventListener("bingo90:highlightDelay", () => paintDial());
   paintDial();
 }
 

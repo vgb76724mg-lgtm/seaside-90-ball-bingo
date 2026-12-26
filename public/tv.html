@@ -47,6 +47,15 @@
   <label>🔔 Sound effects <input type="range" min="0" max="100" data-vol="sfx"></label>
   <button class="btn" id="musicToggle">Music: on</button>
       <div class="aoaFairSlot" style="margin-top:8px"></div>
+  <div id="tvHlDelay" data-testid="tv-highlight-delay" style="margin:12px 0 6px">
+    <button type="button" class="btn" id="tvHlPinBtn" style="width:100%;min-height:44px">🔒 Owner PIN — Highlight delay</button>
+    <div id="tvHlPinRow" hidden style="display:none;gap:6px;align-items:center;margin-top:6px"><input type="password" id="tvHlPin" inputmode="numeric" maxlength="12" placeholder="Owner PIN" aria-label="Owner PIN" style="flex:1 1 0;min-width:0;width:0;font-size:20px;padding:6px 8px;border-radius:10px"><button type="button" class="btn" id="tvHlPinGo">Unlock</button><span id="tvHlPinErr" style="color:#ff9bb0;font-size:14px"></span></div>
+    <div id="tvHlDial" hidden style="margin-top:6px;padding:10px 12px;border-radius:16px;background:#ffffff14;border:2px solid #ffd23f88">
+      <label for="tvHlRange" style="display:flex;justify-content:space-between;gap:8px"><span>⏱ Highlight delay</span><output id="tvHlOut" style="color:#ffd23f;font-weight:900"></output></label>
+      <input type="range" id="tvHlRange" min="0" max="10" step="0.5" value="5" aria-label="Highlight delay in seconds" data-testid="tv-highlight-delay-slider">
+      <small style="display:block;font-size:14px;opacity:.85">0–10 s. How long a newly called number waits before its helper ring lights up on players' tickets. Dabbing always works straight away.</small>
+    </div>
+  </div>
   <h3>Max tickets per player</h3>
   <div class="maxPick" id="maxPick"><button class="btn mx" data-m="1">1</button><button class="btn mx" data-m="2">2</button><button class="btn mx" data-m="3">3</button><button class="btn mx" data-m="4">4</button><button class="btn mx" data-m="5">5</button><button class="btn mx" data-m="6">6</button></div>
   <p class="small" id="maxNote">Players choose 1–6 tickets each. Changes apply between games.</p>

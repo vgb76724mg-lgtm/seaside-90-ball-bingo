@@ -164,6 +164,7 @@ function handle(m) {
   if (m.t === "state" && window.__aoaPaintPot) window.__aoaPaintPot(m);
   if (m.t === "hosted") { code = m.code; sessionStorage.setItem("bingo90.room", code); paintQR(); send({ t: "falsecallcfg", cfg: loadFalseCallCfg() }); }
   else if (m.t === "state") {
+    if (window.__bingoTvHlPaint) setTimeout(window.__bingoTvHlPaint, 0);
     const first = !state;
     // Between rounds / New Game opens (gameId changes after a finished or running game): seaside calliope + 3 bell dings.
     if (state && m.gameId != null && state.gameId != null && m.gameId !== state.gameId) { stopWinLights(); A.betweenRoundsBell(); }
@@ -333,3 +334,37 @@ import("/js/pubBots.js?v=pub1").then(({ mountPubBots }) => {
   if (f && window.ResizeObserver) new ResizeObserver(sync).observe(f);
   sync(); window.addEventListener("resize", sync);
 }
+
+// ---------- TV Host Settings: owner Highlight delay slider (PIN 4444), same room setting as the phone ticket options (JS47) ----------
+(function mountTvHighlightDelay() {
+  const box = $("tvHlDelay"); if (!box) return;
+  let unlocked = false;
+  try { unlocked = sessionStorage.getItem("bingo90.highlightDelayOwner") === "1"; } catch {}
+  const fmt = (ms) => { const t = (ms / 1000).toFixed(1); return (t.endsWith(".0") ? t.slice(0, -2) : t) + "s" + (ms === 5000 ? " (default)" : ""); };
+  const paint = () => {
+    $("tvHlPinBtn").hidden = unlocked;
+    $("tvHlDial").hidden = !unlocked;
+    if (unlocked) { $("tvHlPinRow").hidden = true; $("tvHlPinRow").style.display = "none"; }
+    const ms = state && Number.isFinite(state.highlightDelayMs) ? state.highlightDelayMs : 5000;
+    if (document.activeElement !== $("tvHlRange")) $("tvHlRange").value = String(ms / 1000);
+    $("tvHlOut").textContent = fmt(ms);
+  };
+  $("tvHlPinBtn").onclick = () => { $("tvHlPinRow").hidden = false; $("tvHlPinRow").style.display = "flex"; $("tvHlPin").focus(); };
+  const unlock = () => {
+    if (String($("tvHlPin").value || "").trim() !== "4444") { $("tvHlPinErr").textContent = "Wrong PIN"; return; }
+    unlocked = true; try { sessionStorage.setItem("bingo90.highlightDelayOwner", "1"); } catch {}
+    $("tvHlPinErr").textContent = ""; $("tvHlPin").value = ""; paint();
+  };
+  $("tvHlPinGo").onclick = unlock;
+  $("tvHlPin").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); unlock(); } };
+  const push = () => {
+    if (!unlocked) return;
+    const ms = Math.max(0, Math.min(10000, Math.round(parseFloat($("tvHlRange").value) * 1000 / 500) * 500));
+    $("tvHlOut").textContent = fmt(ms);
+    send({ t: "highlightDelay", ms, pin: "4444" });
+  };
+  $("tvHlRange").oninput = push;
+  $("tvHlRange").onchange = push;
+  window.__bingoTvHlPaint = paint;
+  paint();
+})();

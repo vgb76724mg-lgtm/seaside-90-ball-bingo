@@ -270,7 +270,7 @@ export function createBingoServer() {
     }, HOUSE_REACT_MIN + Math.random() * 1000);
   }
   function makeRoom() {
-    const room = { code: newCode(), hosts: new Set(), players: new Map(), speed: "slow", timer: null, caller: "old_bo", maxTickets: 6, houseBots: DEFAULT_HOUSE_BOTS, falseCall: { ...FALSE_CALL_DEFAULTS }, falseCallTimers: [], pubCap: PUB_MAX, pubBanterOn: true, pubAutoFill: true, pubManual: false, pubBag: [], pubLastBanterBall: -99, pubLastBanterAt: 0 };
+    const room = { code: newCode(), hosts: new Set(), players: new Map(), speed: "slow", timer: null, caller: "old_bo", maxTickets: 6, houseBots: DEFAULT_HOUSE_BOTS, falseCall: { ...FALSE_CALL_DEFAULTS }, falseCallTimers: [], pubCap: PUB_MAX, pubBanterOn: true, pubAutoFill: true, pubManual: false, pubBag: [], pubLastBanterBall: -99, pubLastBanterAt: 0, highlightDelayMs: 5000 };
     freshGame(room); syncPubAuto(room); rooms.set(room.code, room); return room;
   }
   /** Between games = before the first ball, or after Full House while waiting for New Game. */
@@ -289,7 +289,7 @@ export function createBingoServer() {
       hallCount: room.players.size, humanCount: humansOf(room).length, houseCount: houseOf(room).length,
       ...potView(room), ticketCost: TICKET_COST, houseBots: Number.isInteger(room.houseBots) ? room.houseBots : null, funOnly: true,
       falseCall: { ...room.falseCall }, falseCallPaused: !!room.falseCallActive,
-      pubBots: pubOf(room).length, pubCap: room.pubCap, pubBanterOn: !!room.pubBanterOn, pubAutoFill: room.pubAutoFill !== false,
+      highlightDelayMs: Number.isFinite(room.highlightDelayMs) ? room.highlightDelayMs : 5000, pubBots: pubOf(room).length, pubCap: room.pubCap, pubBanterOn: !!room.pubBanterOn, pubAutoFill: room.pubAutoFill !== false,
       players: [...room.players.values()].map(p => ({ pid: p.pid, name: p.name, avatar: p.avatar, avatarSrc: p.selfie || p.avatarSrc || null, botBalance: p.isHouse ? botBal(p) : undefined, count: p.count, online: p.isHouse ? true : p.sockets.size > 0, isHouse: !!p.isHouse, isPub: !!p.isPub, pubKey: p.pubKey || undefined, daubed: p.isPub ? daubedNumbers(p.tickets, room.called).length : undefined, waiting: !!p.waitingNext, togo: p.waitingNext ? null : playerToGo(room, p) })),
     };
   }
@@ -534,6 +534,15 @@ export function createBingoServer() {
         return;
       }
       const room = ws.room; if (!room) return;
+      if (m.t === "highlightDelay") {
+        // Owner Highlight delay (PIN 4444), 0-10 s in 0.5 s steps: one room-wide setting shared by the TV drawer and phone ticket options (JS47).
+        if (String(m.pin || "") !== OWNER_PIN) { send(ws, { t: "highlightDelayResult", ok: false, msg: "Wrong PIN" }); return; }
+        const v = Number(m.ms);
+        if (!Number.isFinite(v)) return;
+        room.highlightDelayMs = Math.max(0, Math.min(10000, Math.round(v / 500) * 500));
+        broadcast(room, publicState(room));
+        return;
+      }
       if (ws.role === "player") {
         const p = ws.player;
         if (m.t === "tickets") {

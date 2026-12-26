@@ -207,7 +207,7 @@ function handle(m) {
   } else if (m.t === "state") {
     if (m.gameId != null && m.gameId !== gameId) { if (gameId != null) { tv.clearDabs(); stopWinLights(); } gameId = m.gameId; }
     if (m.status === "over" && state && state.status !== "over") window.__bingoFeedback?.onGameEnd?.(); // OLL-349
-    state = m; tv.stage = m.stage; tv.setCalled(m.called, { ended: m.status === "over" }); if (m.speed) tv.setCallInterval(({ slow: 8500, medium: 6300, brisk: 4500, manual: 0 })[m.speed] ?? (Number(m.speed) || 0)); renderStages(m.stage, m.status);
+    state = m; if (Number.isFinite(m.highlightDelayMs)) { try { localStorage.setItem("bingo90.highlightDelayMs", String(m.highlightDelayMs)); } catch {} tv.setHighlightDelay(m.highlightDelayMs); try { window.dispatchEvent(new CustomEvent("bingo90:highlightDelay", { detail: m.highlightDelayMs })); } catch {} } tv.stage = m.stage; tv.setCalled(m.called, { ended: m.status === "over" }); if (m.speed) tv.setCallInterval(({ slow: 8500, medium: 6300, brisk: 4500, manual: 0 })[m.speed] ?? (Number(m.speed) || 0)); renderStages(m.stage, m.status);
     if (default2Pending) applyDefault2(null);
     paintHall(m);
     maxTickets = m.maxTickets || 6; selCnt();
@@ -385,3 +385,6 @@ import("/js/pubBots.js?v=pub1").then(({ mountPubBots }) => {
   if (bar && window.ResizeObserver) new ResizeObserver(syncBar).observe(bar);
   syncBar(); window.addEventListener("resize", syncBar);
 }
+
+// Highlight delay set on this phone's owner dial -> share it with the whole room (TV + every ticket) (JS47).
+window.addEventListener("bingo90:highlightDelaySet", (e) => { try { send({ t: "highlightDelay", ms: Number(e.detail), pin: "4444" }); } catch {} });
