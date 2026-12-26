@@ -7,11 +7,11 @@ import { AVATARS, avatarById } from "/shared/avatars.js";
 import { paintAutoLook } from "/js/autoDabLook.js";
 import { STAGES, BANTER } from "/shared/bingo.js";
 import { handleFalseCallBeat, quietFalseCallToast } from "/js/false-call.js?v=dab4";
-import { setupOptionsMenu, paintCounts } from "/js/options.js?v=vcf1";
+import { setupOptionsMenu, paintCounts } from "/js/options.js?v=vcf2";
 import { celebrateWin, stopWinLights, mountWinLightsToggle } from "/js/winLights.js?v=dab7";
-import { bindInviteButton } from "/js/inviteShare.js";
+import { bindInviteButton } from "/js/inviteShare.js?v=sh2";
 import { playTicketsCall } from "/js/caller-clips.js?v=dab4";
-import { mountTicketsPopup, TICKETS_DELAY_MS } from "/js/ticketsPopup.js?v=tk1";
+import { mountTicketsPopup, TICKETS_DELAY_MS } from "/js/ticketsPopup.js?v=tk2";
 import { saveProfile } from "/js/aoaProfile.js";
 import { mountJoinWallet, mountGameWallet, paintGameWallet, winnerCelebration, creditWinOnce, getProfile, ownerBits, isReservedOwnerName, RESERVED_NAME_MSG } from "/js/aoaWalletUI.js";
 
@@ -79,6 +79,7 @@ let nudgeWasShown = false;
 // phone is muted / master volume is down, matching the /play behaviour cleanly.
 let ticketsTimer = null;
 const ticketsPopup = mountTicketsPopup({ getCount: () => me.count, getMax: () => maxTickets, onPick: c => requestCount(c) });
+window.__bingoTicketsPopup = ticketsPopup;
 function clearTicketsMoment() { clearTimeout(ticketsTimer); ticketsTimer = null; ticketsPopup.hide(); }
 function playTicketTicketsCall() {
   if (A.settings.muted || A.settings.callerOn === false || (typeof A.settings.master === "number" && A.settings.master <= 0)) return false;

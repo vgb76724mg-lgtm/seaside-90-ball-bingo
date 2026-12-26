@@ -29,14 +29,27 @@ export function mountTicketsPopup({ getCount, getMax = () => 6, onPick }) {
     });
     sub.textContent = "Tap 1–" + max + " for next game · now " + cur;
   }
+  function onOutside(e) {
+    if (!visible) return;
+    const card = el.querySelector(".tkPopCard");
+    if (card && !card.contains(e.target)) hide();
+  }
   function hide() {
     clearTimeout(autoT); clearTimeout(hideT); autoT = hideT = null;
+    document.removeEventListener("pointerdown", onOutside, true);
     if (!visible && el.hidden) return;
     visible = false;
     el.classList.remove("show");
     hideT = setTimeout(() => { if (!visible) el.hidden = true; }, 320);
   }
   function show() {
+    // Never stack on top of Settings or Welcome Card.
+    const opts = document.getElementById("optsMenu");
+    if (opts && !opts.hidden) return;
+    const wel = document.getElementById("aoaWelcome");
+    if (wel && !wel.hidden && getComputedStyle(wel).display !== "none") return;
+    // Close feedback popup if it happens to be open so modals never stack.
+    try { window.__bingoFeedback?.close?.(false); } catch {}
     clearTimeout(autoT); clearTimeout(hideT);
     ok.hidden = true;
     paint();
@@ -44,6 +57,7 @@ export function mountTicketsPopup({ getCount, getMax = () => 6, onPick }) {
     void el.offsetWidth;
     el.classList.add("show");
     visible = true;
+    setTimeout(() => { if (visible) document.addEventListener("pointerdown", onOutside, true); }, 50);
     autoT = setTimeout(hide, TICKETS_POPUP_MS);
   }
   el.querySelector("#tkPopX").onclick = () => hide();

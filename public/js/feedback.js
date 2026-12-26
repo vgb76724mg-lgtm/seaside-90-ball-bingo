@@ -4,7 +4,7 @@ const K_GAMES = "bingo_fb_games", K_DISMISS = "bingo_fb_dismiss_at", K_DONE = "b
 const H = 3600e3;
 const ls = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 const CSS = [
-"#bingoFb{position:fixed;left:50%;transform:translateX(-50%) translateY(12px);bottom:calc(70px + env(safe-area-inset-bottom,0px));width:calc(100vw - 20px);max-width:350px;z-index:2147483000;background:linear-gradient(180deg,#0f2a4d,#0b1f3a);color:#fff8e1;border:2px solid #e3b93c;border-radius:16px;box-shadow:0 8px 28px rgba(0,0,0,.55);padding:10px 12px 12px;font:600 14px/1.3 system-ui,-apple-system,'Segoe UI',sans-serif;opacity:0;transition:opacity .25s,transform .25s;box-sizing:border-box}",
+"#bingoFb{position:fixed;left:50%;transform:translateX(-50%) translateY(12px);bottom:calc(70px + env(safe-area-inset-bottom,0px));width:calc(100vw - 20px);max-width:350px;z-index:73;background:linear-gradient(180deg,#0f2a4d,#0b1f3a);color:#fff8e1;border:2px solid #e3b93c;border-radius:16px;box-shadow:0 8px 28px rgba(0,0,0,.55);padding:10px 12px 12px;font:600 14px/1.3 system-ui,-apple-system,'Segoe UI',sans-serif;opacity:0;transition:opacity .25s,transform .25s;box-sizing:border-box}",
 "#bingoFb.on{opacity:1;transform:translateX(-50%) translateY(0)}",
 "#bingoFb *{box-sizing:border-box}",
 "#bingoFb:focus-within,#bingoFb.typing{top:calc(10px + env(safe-area-inset-top, 0px));bottom:auto}",
@@ -70,14 +70,41 @@ async function submit() {
   card.innerHTML = "<div class='fbThanks'>Thanks! Feedback sent 🙌</div>";
   clearTimeout(autoCloseTimer); autoCloseTimer = setTimeout(() => close(false), 1200);
 }
+function otherModalOpen() {
+  const tk = document.getElementById("tkPop");
+  if (tk && !tk.hidden && tk.classList.contains("show")) return true;
+  const om = document.getElementById("optsMenu");
+  if (om && !om.hidden) return true;
+  const wel = document.getElementById("aoaWelcome");
+  if (wel && !wel.hidden && getComputedStyle(wel).display !== "none") return true;
+  const wo = document.querySelector(".win-overlay");
+  if (wo && !wo.hidden && getComputedStyle(wo).display !== "none") return true;
+  return false;
+}
+function onOutside(e) {
+  if (!card || card.hidden) return;
+  if (!card.contains(e.target)) close(true);
+}
+let deferCount = 0;
 function open(manual) {
   clearTimeout(openTimer); clearTimeout(autoCloseTimer);
+  if (manual) {
+    const om = document.getElementById("optsMenu"); if (om) om.hidden = true;
+    try { window.__bingoTicketsPopup?.hide?.(); } catch {}
+  } else if (otherModalOpen()) {
+    if (deferCount++ < 10) openTimer = setTimeout(() => open(false), 1800);
+    return;
+  }
+  deferCount = 0;
   if (!manual) ls.set(K_DISMISS, String(Date.now())); // OLL-357: 24h cooldown starts the moment it shows
   build(); form(); card.hidden = false;
   requestAnimationFrame(() => card.classList.add("on"));
+  setTimeout(() => { if (card && !card.hidden) document.addEventListener("pointerdown", onOutside, true); }, 50);
 }
 function close(dismissed) {
+  clearTimeout(openTimer);
   clearTimeout(autoCloseTimer);
+  document.removeEventListener("pointerdown", onOutside, true);
   if (!card || card.hidden) return;
   if (dismissed) ls.set(K_DISMISS, String(Date.now()));
   card.classList.remove("on");
@@ -90,10 +117,10 @@ function onGameEnd() {
   const now = Date.now();
   if (now - (+ls.get(K_DISMISS) || 0) < 24 * H) return;
   if (now - (+ls.get(K_DONE) || 0) < 72 * H) return;
-  clearTimeout(openTimer);
-  openTimer = setTimeout(() => { if (!card || card.hidden) open(); }, 2500); // let the win fanfare play first
+  clearTimeout(openTimer); deferCount = 0;
+  openTimer = setTimeout(() => { if (!card || card.hidden) open(false); }, 5000); // wait past TICKETS! window so modals never stack
 }
-window.__bingoFeedback = { open, onGameEnd, close: () => close(true) };
+window.__bingoFeedback = { open, onGameEnd, close: (d = true) => close(d) };
 // "💬 Quick Feedback" inside the ⚙️ Ticket options panel (both /play and /ticket) — nothing added to the main play screen.
 function gearBtn() {
   const menu = document.getElementById("optsMenu"); if (!menu || menu.querySelector(".fbGearBtn")) return;

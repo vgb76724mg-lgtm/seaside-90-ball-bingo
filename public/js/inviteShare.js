@@ -19,18 +19,31 @@ export async function copyLink(url) {
   } catch { /* fall through */ }
   return legacyCopy(url);
 }
+export const DEFAULT_BINGO_URL = "https://seaside-90-ball-bingo.onrender.com/play";
+export function buildSmsHref(text, url, ua) {
+  const agent = typeof ua === "string" ? ua : (typeof navigator !== "undefined" ? navigator.userAgent || "" : "");
+  const sep = /iPhone|iPad|iPod/i.test(agent) ? "&" : "?";
+  return "sms:" + sep + "body=" + encodeURIComponent(text + " " + url);
+}
 export async function shareInvite(game, url) {
-  const data = { title: game + " — Arcades on Acid", text: "I'm playing 90-Ball Bingo — you coming?", url };
+  const link = url || DEFAULT_BINGO_URL;
+  const text = "I'm playing Seaside 90-Ball Bingo — come join!";
+  const data = { title: (game || "Seaside 90-Ball Bingo") + " — Arcades on Acid", text, url: link };
   if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
     try { await navigator.share(data); return "shared"; }
     catch (err) { if (err && err.name === "AbortError") return "cancelled"; }
   }
-  return (await copyLink(url)) ? "copied" : "failed";
+  const ua = typeof navigator !== "undefined" ? navigator.userAgent || "" : "";
+  if (/iPhone|iPad|iPod|Android/i.test(ua) && typeof window !== "undefined") {
+    try { window.location.href = buildSmsHref(text, link, ua); return "sms"; } catch { /* fall through */ }
+  }
+  return (await copyLink(link)) ? "copied" : "failed";
 }
 export function inviteFeedback(r, url) {
-  if (r === "shared") return "📲 Invite sent!";
+  if (r === "shared") return "💬 Invite sent!";
+  if (r === "sms") return "💬 Opening Messages…";
   if (r === "copied") return "✅ Link copied!";
-  if (r === "failed") return "Copy this link: " + url;
+  if (r === "failed") return "Copy this link: " + (url || DEFAULT_BINGO_URL);
   return null;
 }
 let fbTimer = null;

@@ -90,3 +90,26 @@ body.play #ticketPick .optsBtn{min-width:44px;min-height:44px;height:44px}
   body.play header.ptop .free{font-size:11px;padding-left:6px;padding-right:6px;max-width:100%;overflow:hidden;text-overflow:clip}
   body.play header.ptop #hallBadge{font-size:11px !important;padding:3px 5px !important}
 }
+
+/* Top-bar tap & Txt a friend fix (26 Dec 2026, JS47):
+   Keep header.ptop sticky with safe-area breathing room, >=40px tap targets for Txt a friend, ⚙️ and Tickets 1-6,
+   and prevent LAST CALLS from sticking over the top bar. */
+body.play{padding-top:0}
+body.play header.ptop{position:sticky;top:0;z-index:36;display:flex;align-items:center;justify-content:space-between;flex-wrap:nowrap;gap:6px;background:#0b1f3af7;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border-bottom:1px solid #ffd23f44;padding:calc(8px + env(safe-area-inset-top)) 8px 6px;margin:0 -4px 4px}
+body.play header.ptop .brand.mid{width:auto;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:clamp(18px,5.2vw,26px);line-height:1.1}
+body.play header.ptop .ptop-actions{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+body.play header.ptop .invite-friend-btn.compact{min-height:40px;height:40px;padding:0 11px;font-size:13px;font-weight:900;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:4px;touch-action:manipulation;border-radius:12px}
+body.play header.ptop .optsBtn{min-width:44px;width:44px;min-height:42px;height:42px;padding:0;font-size:20px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;touch-action:manipulation}
+body.play .subMeta{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:0 2px 2px}
+body.play .subMeta .free{font-size:11px;padding:2px 8px}
+body.play .prevCalls{position:relative;top:auto;z-index:10}
+body.play .pctl.counts.six{grid-template-columns:auto repeat(6,minmax(0,1fr));gap:5px}
+body.play .pctl.counts.six .btn.cnt{min-height:40px;height:40px;font-size:17px;touch-action:manipulation}
+@media (max-width:820px){
+  body.play header.ptop{display:flex;grid-template-columns:none}
+  body.play header.ptop .brand.mid{grid-column:auto;width:auto;font-size:clamp(18px,5.2vw,24px)}
+  body.play header.ptop .invite-friend-btn.compact{min-height:40px;height:40px;padding:0 10px;font-size:13px}
+}
+@media (max-width:400px), (max-height:700px){
+  body.play .pctl.counts.six .btn.cnt{min-height:40px;height:40px;font-size:16px}
+}

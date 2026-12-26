@@ -9,6 +9,7 @@
   })();
 
 import { loadHighlightDelay, clampHighlightDelay, HIGHLIGHT_DELAY_KEY, HIGHLIGHT_DELAY_DEFAULT_MS } from "/js/ticket-view.js?v=dab2";
+import { shareInvite, inviteFeedback, showInviteFeedback, DEFAULT_BINGO_URL } from "/js/inviteShare.js?v=sh2";
 
 // Per-phone bingo display options (saved in localStorage) + the ⚙️ options menu.
 export const DEFAULT_OPTS = { autoSort: false, togo: true, big: false, lastCalled: false, flashAuto: true };
@@ -31,9 +32,10 @@ export function setupOptionsMenu(btn, key, onChange) {
   const opts = loadOpts(key);
   const menu = document.createElement("div"); menu.className = "optsMenu"; menu.id = "optsMenu"; menu.hidden = true;
   menu.setAttribute("role", "dialog"); menu.setAttribute("aria-label", "Ticket options");
-  menu.innerHTML = '<div class="optsCard"><h2>⚙️ Ticket options</h2>' + LABELS.map(([k, label, hint]) =>
+  menu.innerHTML = '<div class="optsCard"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px"><h2 style="margin:0">⚙️ Ticket options</h2><button type="button" class="optsCloseTop" aria-label="Close options" style="width:40px;height:40px;border-radius:50%;border:2px solid #ffd23f;background:#0b1f3a;color:#ffd23f;font-size:24px;font-weight:900;line-height:1;padding:0;cursor:pointer;flex:0 0 auto">×</button></div>' + LABELS.map(([k, label, hint]) =>
     '<button type="button" class="optRow" data-opt="' + k + '" role="switch"><span><b>' + label + '</b><small>' + hint + '</small></span><span class="sw"></span></button>').join("") +
     '<div class="aoaFairRow" id="aoaFairRow" style="display:flex;justify-content:center;margin:8px 0"></div>' +
+    '<button type="button" class="optsHubLink optsTxtFriend" id="optsTxtFriend" data-testid="menu-txt-friend" style="display:flex;align-items:center;justify-content:center;width:100%;min-height:46px;border-radius:14px;border:2px solid #7cf06b;background:#0d4d2b;color:#fff;font-weight:900;font-size:17px;margin:2px 0;cursor:pointer">💬 Txt a friend</button>' +
     '<a class="optsHubLink optsContactLink" id="optsContactLink" data-testid="menu-save-contact" href="/arcades-on-acid.vcf" style="display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:14px;border:2px solid #ffd54f;background:#ffffff14;color:#fff;font-weight:900;font-size:17px;text-decoration:none;margin:2px 0">📇 Save Arcades on Acid to Contacts</a>' +
     '<button type="button" class="btn sun optsClose">Done ✔</button></div>';
   document.body.appendChild(menu);
@@ -41,10 +43,27 @@ export function setupOptionsMenu(btn, key, onChange) {
   menu.querySelectorAll(".optRow").forEach(r => r.onclick = () => { opts[r.dataset.opt] = !opts[r.dataset.opt]; saveOpts(key, opts); paint(); onChange(opts); });
   const close = () => { menu.hidden = true; };
   menu.querySelector(".optsClose").onclick = close;
+  const closeTop = menu.querySelector(".optsCloseTop"); if (closeTop) closeTop.onclick = close;
   menu.onclick = e => { if (e.target === menu) close(); };
   const contactLink = menu.querySelector("#optsContactLink");
   // Native link navigation only (no preventDefault) so iOS opens the inline vCard contact card (JS47).
-  btn.onclick = () => { menu.hidden = !menu.hidden; paint(); };
+  const txtBtn = menu.querySelector("#optsTxtFriend");
+  if (txtBtn) txtBtn.onclick = async () => {
+    const topInv = document.getElementById("inviteFriend");
+    menu.hidden = true;
+    if (topInv) { topInv.click(); return; }
+    const url = (window.__bingoSolo && window.__bingoSolo.room) ? (location.origin + "/ticket?room=" + window.__bingoSolo.room) : (location.origin ? location.origin + "/play" : DEFAULT_BINGO_URL);
+    showInviteFeedback(inviteFeedback(await shareInvite("Seaside 90-Ball Bingo", url), url));
+  };
+  btn.onclick = () => {
+    const opening = menu.hidden;
+    if (opening) {
+      try { window.__bingoTicketsPopup?.hide?.(); } catch {}
+      try { window.__bingoFeedback?.close?.(false); } catch {}
+    }
+    menu.hidden = !menu.hidden;
+    paint();
+  };
   mountHighlightDelayDial(menu.querySelector(".optsCard"), menu.querySelector(".optsClose"));
   paint(); onChange(opts);
   return { opts, menu };

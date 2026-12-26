@@ -1,5 +1,5 @@
 import { playTicketsCall } from "/js/caller-clips.js?v=dab4";
-import { mountTicketsPopup, TICKETS_DELAY_MS } from "/js/ticketsPopup.js?v=tk1";
+import { mountTicketsPopup, TICKETS_DELAY_MS } from "/js/ticketsPopup.js?v=tk2";
 import "/js/freePill.js"; // OLL-345: FREE PLAY pill auto-hides after 30 min of play
 import { aoa, addFairgroundControl, mountBingoVolumePill } from "/js/aoaBingo.js?v=dab4";
 import { Drum, ballColour } from "/js/drum.js";
@@ -9,9 +9,9 @@ import * as A from "/js/audio.js?v=dab4";
 import * as CV from "/js/caller-voice.js?v=dab4"; // OLL-355 British caller voice + crowd call-and-response (synth only)
 import { winOverlay, toast, hintOnce, winnerBanner } from "/js/fx.js";
 import { AVATARS, avatarById } from "/shared/avatars.js";
-import { bindInviteButton } from "/js/inviteShare.js";
+import { bindInviteButton } from "/js/inviteShare.js?v=sh2";
 import { makeDraw, generateTickets, verifyClaim, CALLS, BANTER, STAGES } from "/shared/bingo.js";
-import { setupOptionsMenu, paintCounts } from "/js/options.js?v=vcf1";
+import { setupOptionsMenu, paintCounts } from "/js/options.js?v=vcf2";
 import { paintAutoLook } from "/js/autoDabLook.js";
 import { winnerCelebration, creditWinOnce, getProfile, ownerBits } from "/js/aoaWalletUI.js";
 import { handleFalseCallBeat, quietFalseCallToast, mountFalseCallDials, loadFalseCallCfg, nextBanter } from "/js/false-call.js?v=dab4";
@@ -76,12 +76,7 @@ function syncTicketPick() {
   const playing = status === "playing" || (status === "waiting" && called && called.length > 0);
   row.classList.toggle("midGame", !!playing);
   row.hidden = !!playing;
-  // Mid-game the ⚙️ moves into the LAST CALLS header so the whole picker row disappears but options stay one tap away.
-  const gear = $("optsBtn"), head = document.querySelector("#prevCalls .pcHead");
-  if (gear && head) {
-    if (playing && gear.parentElement !== head) head.appendChild(gear);
-    else if (!playing && gear.parentElement !== row) row.appendChild(gear);
-  }
+  // ⚙️ stays permanently in the sticky top bar (header.ptop) so it never jumps or gets hidden.
   const offer = $("tkOffer");
   if (offer) offer.textContent = "Tickets:"; // between games the nudge above says "add or drop tickets?"
   syncBetweenNudge();
@@ -162,6 +157,7 @@ let nudgeWasShown = false;
 // Between-games "TICKETS!" shout + temporary 1–6 drop-down picker, ~3.5s after Full House (26 Dec 2026, JS47).
 let ticketsTimer = null;
 const ticketsPopup = mountTicketsPopup({ getCount: () => me.count, getMax: () => 6, onPick: c => setTicketCount(c) });
+window.__bingoTicketsPopup = ticketsPopup;
 function clearTicketsMoment() { clearTimeout(ticketsTimer); ticketsTimer = null; ticketsPopup.hide(); }
 function syncBetweenNudge() {
   const n = $("bgNudge"); if (!n) return;
@@ -252,7 +248,7 @@ mountBingoVolumePill($("bingoVolSlot"), { showMusic: true });
 { const om = document.querySelector("#optsMenu .optsCard"); mountWinLightsToggle(om || document.querySelector(".psettings"), { before: om ? om.querySelector(".optsClose") : null }); }
 CV.mountCallerToggle(document.querySelector(".pcaller")); // OLL-355 caller voice ON/OFF pill, tucked in the caller banner
 
-const HALL_HOST = "header.ptop";
+const HALL_HOST = "#subMeta";
 // OLL-347: compact hall badge "👥 24 in hall" (House Players make up the numbers) — no long player list on phones.
 function paintHall(m) {
   let el = document.getElementById("hallBadge");
