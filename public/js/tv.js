@@ -137,6 +137,7 @@ function showBall(n) {
   b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop");
 }
 function handle(m) {
+  if (window.__pubBots) window.__pubBots.onMessage(m);
   if (m.t === "state" && window.__aoaPaintPot) window.__aoaPaintPot(m);
   if (m.t === "hosted") { code = m.code; sessionStorage.setItem("bingo90.room", code); paintQR(); send({ t: "falsecallcfg", cfg: loadFalseCallCfg() }); }
   else if (m.t === "state") {
@@ -271,4 +272,19 @@ CV.mountCallerToggle($("bingoVolSlot").parentElement); // OLL-355 caller voice O
     pick.appendChild(b);
   }
   window.__aoaPaintPot = m => { paintPot(m); pick.querySelectorAll(".hp").forEach(b => b.classList.toggle("sel", m.houseBots == null ? b.dataset.h === "auto" : +b.dataset.h === m.houseBots)); };
+}
+
+// ---- 1-tap Pub Hall House Bots on the TV (26 Dec 2026, JS47) ----
+import("/js/pubBots.js?v=pub1").then(({ mountPubBots }) => {
+  const ui = mountPubBots({ where: "tv", send, controlsHost: document.querySelector("footer.controls"), stripHost: document.querySelector(".booth"),
+    ownerHost: document.getElementById("drawer"), isOwner: () => { try { return !!getProfile().owner; } catch { return false; } } });
+  window.__pubBots = ui;
+  if (state) ui.onMessage(state);
+});
+// TV: keep the pub strip inside the caller booth, just above the controls, and re-fit the hall badges.
+{
+  const fit = () => { const strip = document.getElementById("pubStrip"), recent = document.getElementById("recent");
+    if (strip && recent && strip.previousElementSibling !== recent) recent.after(strip);
+    window.dispatchEvent(new Event("resize")); };
+  setTimeout(fit, 300); setTimeout(fit, 1500);
 }

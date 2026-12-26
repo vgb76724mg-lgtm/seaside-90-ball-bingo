@@ -1,5 +1,5 @@
 import { aoa, addFairgroundControl, mountBingoVolumePill } from "/js/aoaBingo.js?v=spk1";
-import { TicketView } from "/js/ticket-view.js?v=spk1";
+import { TicketView } from "/js/ticket-view.js?v=pubbots1";
 import { ballColour } from "/js/drum.js";
 import * as A from "/js/audio.js?v=spk1";
 import { winOverlay, toast, hintOnce, winnerBanner } from "/js/fx.js";
@@ -147,6 +147,7 @@ function applyDefault2(serverCount) {
   send({ t: "tickets", count: 2 });
 }
 function handle(m) {
+  if (window.__pubBots) window.__pubBots.onMessage(m);
   if (m.t === "error") { $("err").textContent = m.msg; if (m.code === "reserved_name") { walletUI.openEditor(); walletUI.showError(m.msg); } joined = false; $("joinScreen").hidden = false; $("gameScreen").hidden = true; if (!qs.get("room")) { room = ""; } return; }
   if (m.t === "tickets") {
     if (m.gameId != null && m.gameId !== gameId) { if (gameId != null) tv.clearDabs(); gameId = m.gameId; }
@@ -158,7 +159,7 @@ function handle(m) {
   } else if (m.t === "state") {
     if (m.gameId != null && m.gameId !== gameId) { if (gameId != null) tv.clearDabs(); gameId = m.gameId; }
     if (m.status === "over" && state && state.status !== "over") window.__bingoFeedback?.onGameEnd?.(); // OLL-349
-    state = m; tv.stage = m.stage; tv.setCalled(m.called); renderStages(m.stage, m.status);
+    state = m; tv.stage = m.stage; tv.setCalled(m.called, { ended: m.status === "over" }); renderStages(m.stage, m.status);
     if (default2Pending) applyDefault2(null);
     paintHall(m);
     maxTickets = m.maxTickets || 6; selCnt();
@@ -272,4 +273,13 @@ document.addEventListener("click", e => {
     const wp = getProfile();
     if (joined && wp.hasProfile) { me.name = wp.name; saveMe(); send({ t: "rename", name: wp.name, selfie: wp.selfie || null, ...ownerBits() }); $("joinScreen").hidden = true; $("gameScreen").hidden = false; paintMe(); }
   }, 0);
+});
+
+// ---- Pub Hall House Bots strip on joined /ticket phones (26 Dec 2026, JS47) ----
+import("/js/pubBots.js?v=pub1").then(({ mountPubBots }) => {
+  const stages = document.getElementById("stages");
+  const ui = mountPubBots({ where: "ticket", send: () => {}, stripHost: stages ? stages.parentNode : document.getElementById("gameScreen") });
+  if (stages) stages.after(ui.strip);
+  window.__pubBots = ui;
+  if (state) ui.onMessage(state);
 });

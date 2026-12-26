@@ -8,7 +8,7 @@ const INKS = ["#ff2e88", "#ff2e88", "#7b2cff", "#0094ff"];
 export class TicketView {
   constructor(el, { onDab } = {}) {
     this.el = el; this.tickets = []; this.dabbed = new Set(); this.called = new Set(); this.calledList = []; this.autoDab = false;
-    this._autoTimer = null; this._lastCallAt = 0; this._callGapMs = 6300; this._explicitGapMs = 0;
+    this._autoTimer = null; this._ended = false; // Auto-Dab holds the current ball until the next ball starts (25 Dec 2026, JS47)
     this.onDab = onDab; this.onUndab = null; this.onChange = null; this.stage = 1; this.history = []; this.erased = new Set();
     this.opts = { autoSort: false, togo: true, big: false, lastCalled: true };
     this.page = 0; this.pages = 1; this.perPage = 99; this.mode = "normal"; this.fit = false;
@@ -23,52 +23,47 @@ export class TicketView {
     if (changed) this.page = 0;
     this.render();
   }
-  setCallInterval(ms) { this._explicitGapMs = ms > 0 ? ms : 0; }
-  _autoDabOne(n) {
-    if (n == null || !this.autoDab || !this.called.has(n) || this.erased.has(n) || this.dabbed.has(n)) return false;
-    let hit = false;
-    for (const t of this.tickets) for (const v of t.flat()) if (v === n) hit = true;
-    if (!hit) return false;
-    this.dabbed.add(n);
-    return true;
+  // Kept so older callers (speed dial) don't break. Auto-Dab no longer uses a timer:
+  // the current ball stays open for the whole call, and missed earlier balls are caught
+  // only when the next ball starts (or when the game ends).
+  setCallInterval(_ms) {}
+  /** Game finished (full house claimed, or the drum ran out): sweep the last ball too, so a winning final ball isn't left undabbed. */
+  setEnded(ended) {
+    const on = !!ended;
+    if (on === this._ended) return;
+    this._ended = on;
+    if (on) this._sweepAuto(true);
+    this.refresh();
   }
-  setCalled(called) {
-    const prevLen = this.calledList.length;
-    const now = Date.now();
-    if (called.length === prevLen + 1 && this._lastCallAt) {
-      const dt = now - this._lastCallAt;
-      if (dt >= 2000 && dt <= 15000) this._callGapMs = Math.round(this._callGapMs * 0.4 + dt * 0.6);
+  _sweepAuto(includeLatest) {
+    clearTimeout(this._autoTimer); this._autoTimer = null;
+    if (!this.autoDab || !this.calledList.length) return false;
+    const latest = this.calledList[this.calledList.length - 1];
+    const holdLatest = !includeLatest && !this._ended;
+    let changed = false;
+    for (const t of this.tickets) for (const n of t.flat()) {
+      if (n == null || !this.called.has(n) || this.erased.has(n) || this.dabbed.has(n)) continue;
+      if (holdLatest && n === latest) continue;
+      this.dabbed.add(n);
+      changed = true;
     }
-    if (called.length > prevLen) this._lastCallAt = now;
-    if (called.length === 0) { clearTimeout(this._autoTimer); this._autoTimer = null; this._lastCallAt = 0; }
+    return changed;
+  }
+  setCalled(called, opts) {
+    if (opts && opts.ended != null) this._ended = !!opts.ended;
+    if (!called.length) this._ended = false;
     this.calledList = [...called];
     this.called = new Set(called);
-    const isSingleNewBall = called.length === prevLen + 1 && called.length > 0;
-    const latest = isSingleNewBall ? called[called.length - 1] : null;
-    if (this.autoDab) {
-      for (const t of this.tickets) for (const n of t.flat()) {
-        if (n != null && this.called.has(n) && !this.erased.has(n) && n !== latest) this.dabbed.add(n);
-      }
-      clearTimeout(this._autoTimer); this._autoTimer = null;
-      if (latest != null && !this.dabbed.has(latest) && !this.erased.has(latest)) {
-        const gap = this._explicitGapMs || this._callGapMs || 6300;
-        const delayMs = Math.max(1400, Math.min(gap - 1000, Math.round(gap * 0.82)));
-        this._autoTimer = setTimeout(() => {
-          this._autoTimer = null;
-          if (this._autoDabOne(latest)) this.refresh();
-        }, delayMs);
-      }
-    } else {
-      clearTimeout(this._autoTimer); this._autoTimer = null;
-    }
+    // Same list re-sent (state refresh, delayed ball reveal, ticket swap): still leave the current ball open.
+    // A newly started next ball sweeps every earlier called number the player hasn't dabbed.
+    this._sweepAuto(this._ended);
     this.refresh();
   }
   setAuto(on) {
     this.autoDab = on;
     clearTimeout(this._autoTimer); this._autoTimer = null;
-    if (on) {
-      for (const t of this.tickets) for (const n of t.flat()) if (n != null && this.called.has(n) && !this.erased.has(n)) this.dabbed.add(n);
-    }
+    // Turning Auto-Dab on catches earlier misses, but leaves the ball currently being called for the player to spot.
+    if (on) this._sweepAuto(this._ended);
     this.refresh();
   }
   togo(ti) { return ticketToGo(this.tickets[ti], this.called, this.stage); }

@@ -3,7 +3,7 @@ import "/js/freePill.js"; // OLL-345: FREE PLAY pill auto-hides after 30 min of 
 import { aoa, addFairgroundControl, mountBingoVolumePill } from "/js/aoaBingo.js?v=spk1";
 import { Drum, ballColour } from "/js/drum.js";
 import { buildBoard, paintBoard } from "/js/board.js";
-import { TicketView } from "/js/ticket-view.js?v=spk1";
+import { TicketView } from "/js/ticket-view.js?v=pubbots1";
 import * as A from "/js/audio.js?v=spk1";
 import * as CV from "/js/caller-voice.js?v=spk1"; // OLL-355 British caller voice + crowd call-and-response (synth only)
 import { winOverlay, toast, hintOnce, winnerBanner } from "/js/fx.js";
@@ -108,7 +108,7 @@ function nextBall() {
   if (status !== "playing" || called.length >= 90) return;
   const n = draw[called.length]; called.push(n);
   drum.kick(); A.tick(); A.ballTumble(0.6); // hollow bingo balls rattle in the cage, chute-pop lands with the ball
-  setTimeout(() => { drum.setCalled(called); setBall(n); A.chime(); tv.setCalled(called); paint(); setTimeout(() => sayBall(n), 400); }, 600);
+  setTimeout(() => { drum.setCalled(called); setBall(n); A.chime(); tv.setCalled(called, { ended: status === "over" }); paint(); setTimeout(() => sayBall(n), 400); }, 600);
   if (called.length % 10 === 0) caller = AVATARS[(AVATARS.findIndex(a => a.id === caller) + 1) % AVATARS.length].id;
   schedule();
 }
@@ -192,7 +192,7 @@ $("claim").onclick = () => {
   tv.flashWin(res.ticketIndex ?? 0, won);
   winOverlay({ title: won === 3 ? "FULL HOUSE!" : "BINGO! " + STAGES[won], sub: avatarById(me.avatar).name + " wins " + STAGES[won] + "! 🎉 (fun points only)", avatarImg: avatarById(me.avatar).img });
   CV.showLine($("callTxt"), BANTER["win" + won]); CV.callWin(BANTER["win" + won], won);
-  if (won === 3) { status = "over"; clearTimeout(timer); window.__bingoFeedback?.onGameEnd?.(); } else { stage++; tv.stage = stage; tv.refresh(); schedule(5000); }
+  if (won === 3) { status = "over"; clearTimeout(timer); tv.setEnded(true); window.__bingoFeedback?.onGameEnd?.(); } else { stage++; tv.stage = stage; tv.refresh(); schedule(5000); }
   paint();
 };
 const ap = $("avatarPick");
@@ -238,11 +238,12 @@ function flushQueue() {
 }
 function showLiveBall(n) {
   drum.kick(); A.tick(); A.ballTumble(0.6);
-  setTimeout(() => { drum.setCalled(called); setBall(n); A.chime(); tv.setCalled(called); paint(); setTimeout(() => sayBall(n), 400); }, 600);
+  setTimeout(() => { drum.setCalled(called); setBall(n); A.chime(); tv.setCalled(called, { ended: status === "over" }); paint(); setTimeout(() => sayBall(n), 400); }, 600);
 }
 function ssGet(k) { try { return sessionStorage.getItem(k); } catch { return null; } }
 function ssSet(k, v) { try { sessionStorage.setItem(k, v); } catch {} }
 function onHostMsg(m) {
+  if (window.__pubBots) window.__pubBots.onMessage(m);
   if (m.t === "hosted") {
     live.code = m.code; ssSet("bingo90.soloRoom", m.code);
     live.pid = ssGet("bingo90.soloPid." + m.code);
@@ -259,7 +260,7 @@ function onHostMsg(m) {
   called = m.called.slice(); stage = m.stage; status = m.status; caller = m.caller || caller;
   paintHall(m);
   if (default2Pending && live.pid) applyDefault2(document.querySelectorAll("#tickets .ticket-wrap").length || null);
-  tv.stage = stage; tv.setCalled(called); drum.setCalled(called);
+  tv.stage = stage; tv.setCalled(called, { ended: status === "over" }); drum.setCalled(called);
   if (m.current != null && m.current !== live.lastN) { live.lastN = m.current; setBall(m.current); }
   if (m.current == null) live.lastN = null;
   if (status === "waiting" && !called.length) { CV.stopCaller(); CV.showLine($("callTxt"), "New game — pick your tickets, then press Eyes Down!"); }
@@ -325,3 +326,17 @@ connectHost();
 
 // Owner dials for the false-call moment (Solo sound settings, behind the Owner PIN); synced to the live solo room.
 mountFalseCallDials(document.querySelector(".psettings"), { sendCfg: cfg => liveSend({ t: "falsecallcfg", cfg }), isOwner: () => { try { return !!getProfile().owner; } catch { return false; } } });
+
+// ---- 1-tap Pub Hall House Bots on solo /play (26 Dec 2026, JS47) ----
+import("/js/pubBots.js?v=pub1").then(({ mountPubBots }) => {
+  const left = document.querySelector(".pright");
+  const ui = mountPubBots({ where: "play", send: liveSend, controlsHost: left, stripHost: left,
+    ownerHost: document.querySelector(".psettings"), isOwner: () => { try { return !!getProfile().owner; } catch { return false; } } });
+  // sit the pub controls right after the Auto-call row, above Sound settings
+  const bar = ui.bar, stages = document.getElementById("stages");
+  if (bar && stages) { stages.after(bar); bar.after(ui.strip); }
+  // keep the pub strip clear of the fixed bottom dock
+  const keepClear = () => { const dock = document.querySelector(".dock"); if (dock) document.body.style.paddingBottom = (dock.getBoundingClientRect().height + 28) + "px"; };
+  setTimeout(keepClear, 200); window.addEventListener("resize", keepClear);
+  window.__pubBots = ui;
+});
