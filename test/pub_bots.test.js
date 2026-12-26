@@ -36,12 +36,17 @@ test("pub roster: the 6 Perpoker Face regulars, never plain Gav / Gavin, matchin
 
 test("Fill / +1 / Clear seat shuffled pub regulars with genuine valid 90-ball tickets; survive New Game", async () => {
   const { host, room } = await hostRoom();
+  // Auto-Fill Hall is ON by default now: switch it off and clear so the manual Fill / +1 / Clear flow starts from 0.
+  host.send({ t: "pubAutoFill", on: false }); host.send({ t: "pubClear" }); await sleep(60);
+  assert.equal(pubsOf(room).length, 0);
   const hallBefore = room.players.size;
   host.send({ t: "pubAdd" });
   let s = await host.wait(m => m.t === "state" && m.pubBots === 1);
   assert.ok(s.hallCount === hallBefore + 1 || s.hallCount === hallBefore, "pub bot joins the hall (a same-name House Player steps aside)");
   host.send({ t: "pubFill" });
-  s = await host.wait(m => m.t === "state" && m.pubBots === 6);
+  for (let i = 0; i < 50 && pubsOf(room).length < 6; i++) await sleep(20);
+  s = [...host.all].reverse().find(m => m.t === "state");
+  assert.equal(pubsOf(room).length, 6, "Fill Hall seats all 6");
   const pubs = pubsOf(room);
   assert.equal(new Set(pubs.map(p => p.name)).size, 6, "all 6 different regulars");
   for (const p of pubs) {
@@ -69,6 +74,7 @@ test("Fill / +1 / Clear seat shuffled pub regulars with genuine valid 90-ball ti
 test("pub bots daub from called balls and claim LINE / HOUSE only when legitimately complete; shout 1TG / LINE", async () => {
   const { host, room } = await hostRoom();
   host.send({ t: "housebots", count: 0 }); await sleep(30);
+  host.send({ t: "pubClear" }); await sleep(30);
   host.send({ t: "pubFill" });
   await host.wait(m => m.t === "state" && m.pubBots === 6);
   host.send({ t: "speed", speed: "manual" }); host.send({ t: "start" }); await sleep(20);
@@ -118,6 +124,65 @@ test("next-ball Auto-Dab timing is untouched", () => {
   const tv = fs.readFileSync(new URL("../public/js/ticket-view.js", import.meta.url), "utf8");
   assert.ok(!/pubBot|pubFill/i.test(tv), "ticket-view.js not modified by pub bots");
   for (const f of ["../public/play.html", "../public/ticket.html"]) assert.ok(fs.readFileSync(new URL(f, import.meta.url), "utf8").includes("Auto-Dab catches missed numbers when the next ball starts"));
+});
+
+test("Auto-Fill Hall is ON by default: a fresh Solo/Hall room seats the 6 pub regulars", async () => {
+  const { host, room } = await hostRoom();
+  const s = await host.wait(m => m.t === "state");
+  assert.equal(s.pubAutoFill, true);
+  for (let i = 0; i < 50 && pubsOf(room).length < 6; i++) await sleep(20);
+  assert.equal(pubsOf(room).length, 6);
+  assert.deepEqual(pubsOf(room).map(p => p.name).sort(), ["Auntie Pat", "Big Kev", "Brenda", "Dodgy Dave", "Posh Nigel", "Sparky Sid"]);
+  host.ws.close();
+});
+
+test("Auto-Fill toggle off/on, manual Clear stays cleared, and pub bots step aside as real players join", async () => {
+  const { host, code, room } = await hostRoom();
+  for (let i = 0; i < 50 && pubsOf(room).length < 6; i++) await sleep(20);
+  assert.equal(pubsOf(room).length, 6, "auto-filled on room start");
+  // solo player joins: still light, bots stay
+  const p1 = client(); await p1.open; p1.send({ t: "join", room: code, name: "Mum" });
+  await p1.wait(m => m.t === "state" && m.humanCount === 1); await sleep(40);
+  assert.equal(pubsOf(room).length, 6, "one real player keeps the full pub table");
+  // friends join: one pub bot steps aside per extra real player
+  const p2 = client(); await p2.open; p2.send({ t: "join", room: code, name: "Dad" });
+  await p2.wait(m => m.t === "state" && m.humanCount === 2); await sleep(40);
+  assert.equal(pubsOf(room).length, 5, "second real player: one pub bot steps aside");
+  const p3 = client(); await p3.open; p3.send({ t: "join", room: code, name: "Nan" });
+  await p3.wait(m => m.t === "state" && m.humanCount === 3); await sleep(40);
+  assert.equal(pubsOf(room).length, 4, "third real player: another pub bot steps aside");
+  // guests cannot drive the host bot controls
+  p2.send({ t: "pubClear" }); p2.send({ t: "pubAutoFill", on: false }); await sleep(60);
+  assert.equal(pubsOf(room).length, 4, "non-host guest cannot clear bots or change auto-fill");
+  assert.equal(room.pubAutoFill, true);
+  // manual Clear from the host sticks (no instant re-fill)
+  host.send({ t: "pubClear" }); await sleep(60);
+  assert.equal(pubsOf(room).length, 0);
+  host.send({ t: "newgame" }); await sleep(60);
+  assert.equal(pubsOf(room).length, 0, "manual Clear is respected on New Game");
+  // toggle OFF keeps the hall as it is; manual +1 / Fill still work
+  host.send({ t: "pubAutoFill", on: false }); await sleep(60);
+  assert.equal(room.pubAutoFill, false); assert.equal(pubsOf(room).length, 0);
+  host.send({ t: "pubAdd" }); await sleep(60);
+  assert.equal(pubsOf(room).length, 1, "+1 Bot works with auto-fill off");
+  host.send({ t: "pubFill" }); await sleep(60);
+  assert.equal(pubsOf(room).length, 6, "Fill Hall works with auto-fill off");
+  // toggle ON resumes auto-fill (3 real players -> 4 pub bots)
+  host.send({ t: "pubAutoFill", on: true });
+  const s = await host.wait(m => m.t === "state" && m.pubAutoFill === true && m.pubBots === 4);
+  assert.equal(s.pubBots, 4);
+  for (const c of [p1, p2, p3]) c.ws.close();
+  host.ws.close();
+});
+
+test("solo /play keeps bot controls inside the options menu, with Auto-Fill toggle and Arcade Hub link", () => {
+  const ui = fs.readFileSync(new URL("../public/js/pubBots.js", import.meta.url), "utf8");
+  const play = fs.readFileSync(new URL("../public/js/play.js", import.meta.url), "utf8");
+  assert.ok(ui.includes('data-testid="pub-autofill-play"') || ui.includes("pub-autofill-play"));
+  assert.ok(ui.includes("https://arcades-on-acid-hub.onrender.com/"));
+  assert.ok(!play.includes("stages.after(bar)"), "pub bar is not placed on the live /play screen");
+  const css = fs.readFileSync(new URL("../public/css/play.css", import.meta.url), "utf8");
+  assert.ok(css.includes("env(safe-area-inset-top)"));
 });
 
 test.after(() => { server.close(); for (const c of server._conns || []) c.destroy?.(); });

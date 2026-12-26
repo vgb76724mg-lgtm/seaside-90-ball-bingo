@@ -7,7 +7,7 @@
 import { settings, unlock, voiceSlots } from "/js/audio.js?v=spk1";
 import { playCallerClip } from "/js/caller-clips.js?v=spk1";
 
-export const FALSE_CALL_DEFAULTS = { pauseOn: true, pauseMs: 2000, cooldownMs: 20000, houseBot: true, eyesDownResume: true };
+export const FALSE_CALL_DEFAULTS = { pauseOn: true, pauseMs: 2000, cooldownMs: 20000, houseBot: true, eyesDownResume: true, maxFalseCallsPerGame: 4 };
 export const FALSE_CALL_LIMITS = { pauseMs: [800, 4000, 200], cooldownMs: [5000, 60000, 5000] };
 const CFG_KEY = "bingo90.falseCall.v1";
 
@@ -36,6 +36,10 @@ export function normaliseCfg(src, base = FALSE_CALL_DEFAULTS) {
     const v = Number(src[k]); if (!Number.isFinite(v)) continue;
     const [lo, hi, step] = FALSE_CALL_LIMITS[k];
     out[k] = Math.max(lo, Math.min(hi, Math.round(v / step) * step));
+  }
+  if (src.maxFalseCallsPerGame !== undefined && src.maxFalseCallsPerGame !== null && src.maxFalseCallsPerGame !== "") {
+    const v = Number(src.maxFalseCallsPerGame);
+    if (Number.isFinite(v)) out.maxFalseCallsPerGame = Math.max(0, Math.min(8, Math.round(v)));
   }
   return out;
 }
@@ -267,9 +271,10 @@ export function mountFalseCallDials(host, { sendCfg = null, isOwner = null, pin 
     '<label class="row"><input type="checkbox" data-fc="pauseOn"> Slight pause on a false call</label>' +
     '<label>Pause length <output id="fcPauseOut"></output><input type="range" min="0.8" max="4" step="0.2" data-fc="pauseMs"></label>' +
     '<label>Player false-call cooldown <output id="fcCoolOut"></output><input type="range" min="5" max="60" step="5" data-fc="cooldownMs"></label>' +
-    '<label class="row"><input type="checkbox" data-fc="houseBot"> Rare cheeky House Player false call (max 1 a game)</label>' +
+    '<label class="row"><input type="checkbox" data-fc="houseBot"> Cheeky House Player false calls</label>' +
+    '<label>False Calls / Game <output id="fcMaxOut"></output><input type="range" min="0" max="8" step="1" data-fc="maxFalseCallsPerGame"></label>' +
     '<label class="row"><input type="checkbox" data-fc="eyesDownResume"> "Eyes down!" lap when play resumes</label>' +
-    '</div><p class="small">A false claim briefly holds the balls, the hall hears a shuffled crowd reaction, then "Eyes down — carry on!". Repeat false claims inside the cooldown only buzz that player\'s own phone.</p>';
+    '</div><p class="small">A false claim briefly holds the balls, the hall hears a shuffled crowd reaction, then "Eyes down — carry on!". Repeat false claims inside the cooldown only buzz that player\'s own phone. House Players chip in with up to "False Calls / Game" cheeky false calls, 5–7 balls apart, never the same House Player twice in a row.</p>';
   host.appendChild(box);
   let unlocked = false;
   try { unlocked = sessionStorage.getItem("bingo90.falseCallOwner") === "1"; } catch {}
@@ -281,11 +286,13 @@ export function mountFalseCallDials(host, { sendCfg = null, isOwner = null, pin 
     box.querySelector("#fcControls").querySelectorAll("[data-fc]").forEach(inp => {
       const k = inp.dataset.fc;
       if (inp.type === "checkbox") inp.checked = !!cfg[k];
+      else if (k === "maxFalseCallsPerGame") inp.value = cfg[k];
       else inp.value = cfg[k] / 1000;
       inp.disabled = !unlocked;
     });
     box.querySelector("#fcPauseOut").textContent = (cfg.pauseMs / 1000).toFixed(1) + "s";
     box.querySelector("#fcCoolOut").textContent = Math.round(cfg.cooldownMs / 1000) + "s";
+    box.querySelector("#fcMaxOut").textContent = String(cfg.maxFalseCallsPerGame ?? 4);
     box.querySelector("#fcLock").hidden = unlocked;
     box.classList.toggle("locked", !unlocked);
   };
@@ -300,7 +307,7 @@ export function mountFalseCallDials(host, { sendCfg = null, isOwner = null, pin 
   box.querySelectorAll("[data-fc]").forEach(inp => inp.onchange = () => {
     if (!unlocked) return paint();
     const k = inp.dataset.fc;
-    const patch = inp.type === "checkbox" ? { [k]: inp.checked } : { [k]: Math.round(Number(inp.value) * 1000) };
+    const patch = inp.type === "checkbox" ? { [k]: inp.checked } : k === "maxFalseCallsPerGame" ? { [k]: Math.round(Number(inp.value)) } : { [k]: Math.round(Number(inp.value) * 1000) };
     cfg = normaliseCfg({ ...cfg, ...patch }, cfg);
     saveFalseCallCfg(cfg);
     if (sendCfg) sendCfg(cfg);

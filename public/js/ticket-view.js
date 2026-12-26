@@ -5,12 +5,13 @@
 import { ticketToGo } from "/shared/bingo.js";
 import { paintPrevCalls } from "/js/prevCalls.js";
 const INKS = ["#ff2e88", "#ff2e88", "#7b2cff", "#0094ff"];
+const AUTO_DAB_NEXT_CALL_MS = 1200; // dab a missed ball as the next number starts being spoken
 export class TicketView {
   constructor(el, { onDab } = {}) {
     this.el = el; this.tickets = []; this.dabbed = new Set(); this.called = new Set(); this.calledList = []; this.autoDab = false;
     this._autoTimer = null; this._ended = false; // Auto-Dab holds the current ball until the next ball starts (25 Dec 2026, JS47)
     this.onDab = onDab; this.onUndab = null; this.onChange = null; this.stage = 1; this.history = []; this.erased = new Set();
-    this.opts = { autoSort: false, togo: true, big: false, lastCalled: true };
+    this.opts = { autoSort: false, togo: true, big: false, lastCalled: false };
     this.page = 0; this.pages = 1; this.perPage = 99; this.mode = "normal"; this.fit = false;
     this._ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => this.layout()) : null;
     if (this._ro) this._ro.observe(el);
@@ -23,9 +24,9 @@ export class TicketView {
     if (changed) this.page = 0;
     this.render();
   }
-  // Kept so older callers (speed dial) don't break. Auto-Dab no longer uses a timer:
-  // the current ball stays open for the whole call, and missed earlier balls are caught
-  // only when the next ball starts (or when the game ends).
+  // Kept so older callers (speed dial) don't break. Auto-Dab waits until the NEXT ball
+  // is actually being called (about 1200ms after that ball's state arrives), so the
+  // player has the whole call to spot and dab the number themselves.
   setCallInterval(_ms) {}
   /** Game finished (full house claimed, or the drum ran out): sweep the last ball too, so a winning final ball isn't left undabbed. */
   setEnded(ended) {
@@ -35,8 +36,9 @@ export class TicketView {
     if (on) this._sweepAuto(true);
     this.refresh();
   }
+  _cancelAutoTimer() { clearTimeout(this._autoTimer); this._autoTimer = null; }
   _sweepAuto(includeLatest) {
-    clearTimeout(this._autoTimer); this._autoTimer = null;
+    this._cancelAutoTimer();
     if (!this.autoDab || !this.calledList.length) return false;
     const latest = this.calledList[this.calledList.length - 1];
     const holdLatest = !includeLatest && !this._ended;
@@ -49,19 +51,55 @@ export class TicketView {
     }
     return changed;
   }
+  // Dab called numbers that sit before `ball` in the called list (not `ball` itself, not the latest).
+  _sweepOlderThan(ball) {
+    if (!this.autoDab || ball == null || !this.calledList.length) return false;
+    const idx = this.calledList.indexOf(ball);
+    if (idx <= 0) return false;
+    const older = new Set(this.calledList.slice(0, idx));
+    let changed = false;
+    for (const t of this.tickets) for (const n of t.flat()) {
+      if (n == null || !older.has(n) || this.erased.has(n) || this.dabbed.has(n)) continue;
+      this.dabbed.add(n);
+      changed = true;
+    }
+    return changed;
+  }
+  _scheduleNextCallSweep() {
+    this._cancelAutoTimer();
+    if (!this.autoDab || this._ended || this.calledList.length < 2) return;
+    this._autoTimer = setTimeout(() => {
+      this._autoTimer = null;
+      if (this._ended) this._sweepAuto(true);
+      else this._sweepAuto(false); // earlier un-dabbed balls only; latest stays open
+      this.refresh();
+    }, AUTO_DAB_NEXT_CALL_MS);
+  }
   setCalled(called, opts) {
+    const prevLen = this.calledList.length;
+    const prevLatest = prevLen ? this.calledList[prevLen - 1] : null;
+    const timerPending = this._autoTimer != null;
     if (opts && opts.ended != null) this._ended = !!opts.ended;
-    if (!called.length) this._ended = false;
+    if (!called.length) { this._ended = false; this._cancelAutoTimer(); }
     this.calledList = [...called];
     this.called = new Set(called);
-    // Same list re-sent (state refresh, delayed ball reveal, ticket swap): still leave the current ball open.
-    // A newly started next ball sweeps every earlier called number the player hasn't dabbed.
-    this._sweepAuto(this._ended);
+    const newLen = this.calledList.length;
+    if (this._ended) {
+      this._sweepAuto(true);
+    } else if (newLen > prevLen) {
+      // A new ball: do NOT dab at 0ms. Wait until the next number is being spoken (~1200ms).
+      // If the list jumped by more than one ball, or another ball arrived while a sweep was
+      // still waiting, catch balls older than the previous ball now, then wait 1200ms to
+      // catch the newly-previous ball (the one just before the latest).
+      if (newLen - prevLen > 1 || (timerPending && prevLen > 0)) this._sweepOlderThan(prevLatest);
+      this._scheduleNextCallSweep();
+    }
+    // Same length (delayed ball reveal / state refresh): leave any pending timer alone, and do not dab early.
     this.refresh();
   }
   setAuto(on) {
     this.autoDab = on;
-    clearTimeout(this._autoTimer); this._autoTimer = null;
+    this._cancelAutoTimer();
     // Turning Auto-Dab on catches earlier misses, but leaves the ball currently being called for the player to spot.
     if (on) this._sweepAuto(this._ended);
     this.refresh();
@@ -197,7 +235,7 @@ export class TicketView {
     if (h) this.showTicket(this.tickets.findIndex(t => t.flat().includes(h.n)));
     this.refresh(); return h;
   }
-  clearDabs() { this.dabbed.clear(); this.history = []; this.erased.clear(); }
+  clearDabs() { this._cancelAutoTimer(); this.dabbed.clear(); this.history = []; this.erased.clear(); }
   /** Flash the winning rows of the winning ticket: stage 1 = its completed row(s), 2 = completed rows, 3 = whole ticket. */
   flashWin(ticketIndex, stage, ms = 7000) {
     const t = this.tickets[ticketIndex]; if (!t) return;
@@ -215,7 +253,7 @@ export class TicketView {
     for (const cell of this.list.querySelectorAll(".tcell.num")) {
       const n = +cell.dataset.n;
       cell.classList.toggle("dabbed", this.dabbed.has(n));
-      cell.classList.toggle("called", this.called.has(n) && !this.dabbed.has(n));
+      cell.classList.toggle("called", this.called.has(n) && !this.dabbed.has(n) && n !== last);
       cell.classList.toggle("lastcalled", this.opts.lastCalled && n === last);
     }
     this.tickets.forEach((t, ti) => {

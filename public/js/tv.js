@@ -8,7 +8,7 @@ import { AVATARS, avatarById } from "/shared/avatars.js";
 import { winnerCelebration } from "/js/aoaWalletUI.js";
 import { STAGES, BANTER } from "/shared/bingo.js";
 import { bindInviteButton } from "/js/inviteShare.js";
-import { handleFalseCallBeat, mountFalseCallDials, loadFalseCallCfg } from "/js/false-call.js?v=fc1";
+import { handleFalseCallBeat, mountFalseCallDials, loadFalseCallCfg } from "/js/false-call.js?v=dab3";
 import { getProfile } from "/js/aoaProfile.js";
 
 const $ = id => document.getElementById(id);
@@ -276,7 +276,7 @@ CV.mountCallerToggle($("bingoVolSlot").parentElement); // OLL-355 caller voice O
 
 // ---- 1-tap Pub Hall House Bots on the TV (26 Dec 2026, JS47) ----
 import("/js/pubBots.js?v=pub1").then(({ mountPubBots }) => {
-  const ui = mountPubBots({ where: "tv", send, controlsHost: document.querySelector("footer.controls"), stripHost: document.querySelector(".booth"),
+  const ui = mountPubBots({ where: "tv", send, controlsHost: document.getElementById("drawer"), stripHost: document.querySelector(".booth"),
     ownerHost: document.getElementById("drawer"), isOwner: () => { try { return !!getProfile().owner; } catch { return false; } } });
   window.__pubBots = ui;
   if (state) ui.onMessage(state);

@@ -1,5 +1,5 @@
 // Per-phone bingo display options (saved in localStorage) + the ⚙️ options menu.
-export const DEFAULT_OPTS = { autoSort: false, togo: true, big: false, lastCalled: true, flashAuto: true };
+export const DEFAULT_OPTS = { autoSort: false, togo: true, big: false, lastCalled: false, flashAuto: true };
 const LABELS = [
   ["autoSort", "↕ Auto-sort", "Ticket closest to a win goes to the top"],
   ["togo", "🔢 “To-go” counts", "Show how many numbers each ticket needs"],

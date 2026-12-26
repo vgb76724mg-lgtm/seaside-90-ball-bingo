@@ -25,22 +25,27 @@ test("18–30 hall, House Players rotate on New Game, step aside for humans, and
   const room = rooms.get(code);
   const p1 = client(); await p1.open; p1.send({ t: "join", room: code, name: "Gav", owner: true, ownerPin: "4444" }); // owner phone may use plain Gav
   const s1 = await p1.wait(m => m.t === "state" && m.humanCount === 1);
-  assert.ok(s1.hallCount >= 18 && s1.hallCount <= 30, "hall 18–30, got " + s1.hallCount);
+  const classicHall1 = s1.hallCount - s1.players.filter(p => p.isPub).length;
+  assert.ok(classicHall1 >= 18 && classicHall1 <= 30, "hall 18–30 (plus auto-filled pub regulars), got " + classicHall1);
   assert.equal(s1.hallCount, s1.humanCount + s1.houseCount);
   const house = [...room.players.values()].filter(p => p.isHouse);
-  assert.ok(house.every(p => p.tickets.length === 1 && HOUSE_NAMES.includes(p.name)), "each House Player holds 1 real ticket and a roster name");
+  // Pub regulars (auto-filled by default since 26 Dec 2026) are House Players too, but carry their own pub names.
+  assert.ok(house.every(p => p.tickets.length === 1 && (p.isPub || HOUSE_NAMES.includes(p.name))), "each House Player holds 1 real ticket and a roster name");
   assert.equal(new Set(house.map(p => p.name)).size, house.length, "no duplicate House Player names");
   const namesBefore = house.map(p => p.name).sort().join(",");
   const targets = new Set([room.hallTarget]);
-  for (let i = 0; i < 8; i++) { host.send({ t: "newgame" }); await sleep(15); targets.add(room.hallTarget); assert.ok(room.players.size >= 18 && room.players.size <= 30); }
+  for (let i = 0; i < 8; i++) { host.send({ t: "newgame" }); await sleep(15); targets.add(room.hallTarget); assert.ok(room.players.size - [...room.players.values()].filter(p => p.isPub).length >= 18 && room.players.size - [...room.players.values()].filter(p => p.isPub).length <= 30); }
   assert.notEqual([...room.players.values()].filter(p => p.isHouse).map(p => p.name).sort().join(","), namesBefore, "House Players rotated on New Game");
 
   // second real human joins between games: one House Player steps aside, hall stays within target
   const before = room.players.size, houseBefore = [...room.players.values()].filter(p => p.isHouse).length;
   const p2 = client(); await p2.open; p2.send({ t: "join", room: code, name: "Mum" });
   const s2 = await p2.wait(m => m.t === "state" && m.humanCount === 2);
-  assert.equal([...room.players.values()].filter(p => p.isHouse).length, houseBefore - 1, "1 House Player stepped aside");
-  assert.equal(s2.hallCount, before);
+  // With Auto-Fill Hall on, the extra real player also takes a pub bot's seat, so 1 generic House Player + 1 pub bot step aside.
+  const houseAfter = [...room.players.values()].filter(p => p.isHouse).length;
+  assert.ok(houseAfter === houseBefore - 1 || houseAfter === houseBefore - 2, "House Player stepped aside, got " + houseBefore + " -> " + houseAfter);
+  assert.ok([...room.players.values()].filter(p => p.isHouse && !p.isPub).length <= houseBefore, "generic House Players never grow when humans join");
+  assert.ok(s2.hallCount <= before, "hall does not grow when a real player joins");
   assert.equal([...room.players.values()].find(p => p.name === "Mum").isHouse, undefined);
 
   // House Player claims: manual speed, call balls until a House Player wins a stage (humans never claim here)

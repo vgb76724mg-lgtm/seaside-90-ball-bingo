@@ -163,11 +163,10 @@ test("owner dials: pause OFF, custom pause length, cooldown + House Player false
   const { host, ps: [a], room } = await setup(S, { speed: "manual" });
   dropHouse(room);
   host.send({ t: "next" }); await sleep(80);
-  assert.deepEqual(room.falseCall, { pauseOn: true, pauseMs: 2000, cooldownMs: 20000, houseBot: true, eyesDownResume: true });
+  assert.deepEqual(room.falseCall, { pauseOn: true, pauseMs: 2000, cooldownMs: 20000, houseBot: true, eyesDownResume: true, maxFalseCallsPerGame: 4 });
   host.send({ t: "falsecallcfg", cfg: { pauseMs: 3200, houseBot: false, eyesDownResume: false } }); await sleep(60);
   assert.equal(room.falseCall.pauseMs, 3200);
   assert.equal(room.falseCall.houseBot, false);
-  assert.equal(room.houseFalsePlan, 0);
   host.send({ t: "falsecallcfg", cfg: { pauseMs: 9000, cooldownMs: 100 } }); await sleep(60);
   assert.equal(room.falseCall.pauseMs, 4000, "pause clamped to 4.0s");
   assert.equal(room.falseCall.cooldownMs, 5000, "cooldown clamped to 5s");
@@ -196,26 +195,98 @@ test("owner dials: pause OFF, custom pause length, cooldown + House Player false
   S.close();
 });
 
-test("rare House Player false call: fires once when planned, uses a House Player, stays anonymous on its 1st", async () => {
+test("House Player false calls: several per game (default cap 4), 5–7 balls apart, never the same House Player twice in a row", async () => {
   const S = await boot({ BINGO_HOUSE_FALSE_CHANCE: "1" });
-  const { host, room } = await setup(S, { speed: "manual", players: [["Alice", 1]] });
-  assert.ok(room.houseFalsePlan >= 8 && room.houseFalsePlan <= 12);
-  host.all.length = 0;
-  let guard = 0;
-  while (!room.houseFalseDone && guard++ < 30) {
-    room.pausedUntil = 0;
-    host.send({ t: "next" }); await sleep(40);
-    if (room.stage > 1 || room.status !== "playing") break;
-    await sleep(Math.max(0, (room.pausedUntil || 0) - Date.now()));
+  const games = [];
+  for (let g = 0; g < 6; g++) {
+    const { host, room } = await setup(S, { speed: "manual", players: [["Alice", 1]] });
+    host.send({ t: "falsecallcfg", cfg: { pauseOn: false } }); await sleep(40);
+    let guard = 0;
+    while (room.status !== "over" && room.called.length < 90 && guard++ < 95) {
+      room.pausedUntil = 0;
+      // House Players claim ~1.8s after a prize is possible; with the 60s test delay, move the prize stage on
+      // at typical ball counts (1 Line ~34, 2 Lines ~56) so the game runs through all three stages.
+      if (room.stage === 1 && room.called.length >= 34) room.stage = 2;
+      else if (room.stage === 2 && room.called.length >= 56) room.stage = 3;
+      host.send({ t: "next" }); await sleep(25);
+    }
+    const log = (room.houseFalseLog || []).slice();
+    games.push(log);
+    const house = fc(host).filter(m => m.beat === "false_call" && m.house);
+    assert.equal(house.length, log.length, "every logged House Player false call was broadcast to the hall");
+    assert.ok(log.length <= 4, "never more than the default 4 per game, got " + log.length);
+    for (const e of log) assert.ok(e.ball >= 6, "no House Player false call before ball 6");
+    for (let k = 1; k < log.length; k++) {
+      assert.ok(log[k].ball - log[k - 1].ball >= 5, "at least 5 balls between false calls: " + JSON.stringify(log));
+      assert.notEqual(log[k].pid, log[k - 1].pid, "same House Player never shouts twice in a row");
+    }
+    const perStage = {};
+    for (const e of log) perStage[e.stage] = (perStage[e.stage] || 0) + 1;
+    for (const v of Object.values(perStage)) assert.ok(v <= 2, "at most 2 per prize stage at cap 4");
+    host.send({ t: "newgame" }); await sleep(40);
   }
-  const house = fc(host).filter(m => m.beat === "false_call" && m.house);
-  if (room.houseFalseDone) {
-    assert.equal(house.length, 1, "exactly one House Player false call");
-    assert.equal(house[0].revealName, false);
-    console.log("  House Player false call fired at ball " + room.called.length);
-  } else {
-    console.log("  skipped: a real prize landed before the planned ball");
+  const counts = games.map(l => l.length);
+  const multi = counts.filter(c => c >= 2).length;
+  console.log("  House Player false calls per game:", counts.join(", "), "| balls:", games.map(l => l.map(e => e.ball + "/s" + e.stage).join(" ")).join(" | "));
+  assert.ok(multi >= 5, "most games get 2+ House Player false calls, got " + counts.join(","));
+  assert.ok(games.some(l => l.some(e => e.stage >= 2)), "false calls also land in 2 Lines / Full House");
+  S.close();
+});
+
+test("owner cap 'False Calls / Game': 0 switches House Player false calls off, 2 limits to 2, 8 allows more, values clamp to 0–8", async () => {
+  const S = await boot({ BINGO_HOUSE_FALSE_CHANCE: "1" });
+  const playOut = async (room, host) => {
+    let guard = 0;
+    while (room.status !== "over" && room.called.length < 90 && guard++ < 95) {
+      room.pausedUntil = 0;
+      if (room.stage === 1 && room.called.length >= 34) room.stage = 2; // typical prize-stage ball counts
+      else if (room.stage === 2 && room.called.length >= 56) room.stage = 3;
+      host.send({ t: "next" }); await sleep(25);
+    }
+    return (room.houseFalseLog || []).length;
+  };
+  {
+    const { host, room } = await setup(S, { speed: "manual", players: [["Alice", 1]] });
+    host.send({ t: "falsecallcfg", cfg: { pauseOn: false, maxFalseCallsPerGame: 0 } }); await sleep(40);
+    assert.equal(room.falseCall.maxFalseCallsPerGame, 0);
+    assert.equal(await playOut(room, host), 0, "cap 0 = no House Player false calls");
+    host.send({ t: "newgame" }); await sleep(40);
   }
+  {
+    const { host, room } = await setup(S, { speed: "manual", players: [["Alice", 1]] });
+    host.send({ t: "falsecallcfg", cfg: { pauseOn: false, maxFalseCallsPerGame: 2 } }); await sleep(40);
+    const n = await playOut(room, host);
+    assert.ok(n <= 2, "cap 2 respected, got " + n);
+    host.send({ t: "falsecallcfg", cfg: { maxFalseCallsPerGame: 99 } }); await sleep(40);
+    assert.equal(room.falseCall.maxFalseCallsPerGame, 8, "clamped to 8");
+    host.send({ t: "falsecallcfg", cfg: { maxFalseCallsPerGame: -3 } }); await sleep(40);
+    assert.equal(room.falseCall.maxFalseCallsPerGame, 0, "clamped to 0");
+    host.send({ t: "newgame" }); await sleep(40);
+  }
+  {
+    const { host, room } = await setup(S, { speed: "manual", players: [["Alice", 1]] });
+    host.send({ t: "falsecallcfg", cfg: { pauseOn: false, maxFalseCallsPerGame: 8 } }); await sleep(40);
+    const n = await playOut(room, host);
+    assert.ok(n <= 8 && n > 4, "cap 8 allows more than the default 4, got " + n);
+    console.log("  cap 8 game: " + n + " House Player false calls");
+  }
+  S.close();
+});
+
+test("player false calls are not stuck at once per game: a player can trigger several, spaced by the cooldown", async () => {
+  const S = await boot({ BINGO_HOUSE_FALSE_CHANCE: "0" });
+  const { host, ps: [a], room } = await setup(S, { speed: "manual" });
+  dropHouse(room);
+  host.send({ t: "next" }); await sleep(60);
+  host.send({ t: "falsecallcfg", cfg: { cooldownMs: 5000, pauseOn: false } }); await sleep(40);
+  let fired = 0;
+  for (let k = 0; k < 3; k++) {
+    host.all.length = 0;
+    a.send({ t: "claim", stage: room.stage }); await sleep(150);
+    if (fc(host).some(m => m.beat === "false_call")) fired++;
+    await sleep(5100);
+  }
+  assert.equal(fired, 3, "player false call works repeatedly across a game");
   S.close();
 });
 

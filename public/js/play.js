@@ -3,17 +3,17 @@ import "/js/freePill.js"; // OLL-345: FREE PLAY pill auto-hides after 30 min of 
 import { aoa, addFairgroundControl, mountBingoVolumePill } from "/js/aoaBingo.js?v=spk1";
 import { Drum, ballColour } from "/js/drum.js";
 import { buildBoard, paintBoard } from "/js/board.js";
-import { TicketView } from "/js/ticket-view.js?v=pubbots1";
-import * as A from "/js/audio.js?v=spk1";
-import * as CV from "/js/caller-voice.js?v=spk1"; // OLL-355 British caller voice + crowd call-and-response (synth only)
+import { TicketView } from "/js/ticket-view.js?v=dab2";
+import * as A from "/js/audio.js?v=dab2";
+import * as CV from "/js/caller-voice.js?v=dab2"; // OLL-355 British caller voice + crowd call-and-response (synth only)
 import { winOverlay, toast, hintOnce, winnerBanner } from "/js/fx.js";
 import { AVATARS, avatarById } from "/shared/avatars.js";
 import { bindInviteButton } from "/js/inviteShare.js";
 import { makeDraw, generateTickets, verifyClaim, CALLS, BANTER, STAGES } from "/shared/bingo.js";
-import { setupOptionsMenu, paintCounts } from "/js/options.js";
+import { setupOptionsMenu, paintCounts } from "/js/options.js?v=dab2";
 import { paintAutoLook } from "/js/autoDabLook.js";
 import { winnerCelebration, creditWinOnce, getProfile, ownerBits } from "/js/aoaWalletUI.js";
-import { handleFalseCallBeat, quietFalseCallToast, mountFalseCallDials, loadFalseCallCfg, nextBanter } from "/js/false-call.js?v=fc1";
+import { handleFalseCallBeat, quietFalseCallToast, mountFalseCallDials, loadFalseCallCfg, nextBanter } from "/js/false-call.js?v=dab3";
 
 const $ = id => document.getElementById(id);
 { const rq = (new URLSearchParams(location.search).get("room") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
@@ -94,7 +94,9 @@ function syncDockCall() {
 }
 $("dockCall").onclick = () => {
   const act = $("dockCall").dataset.act;
-  if (act === "start") $("start").click();
+  // Unlock caller speech/audio inside this tap. A later programmatic click is not always
+  // treated as a user gesture on iPhone / the X in-app browser.
+  if (act === "start") { A.unlock(); CV.unlockCaller(); $("start").click(); }
   else if (act === "next") $("next").click();
   else if (act === "new") $("newgame").click();
 };
@@ -112,7 +114,7 @@ function nextBall() {
   if (called.length % 10 === 0) caller = AVATARS[(AVATARS.findIndex(a => a.id === caller) + 1) % AVATARS.length].id;
   schedule();
 }
-$("start").onclick = () => { A.unlock(); if (status !== "waiting") return; if (live.on !== false) { liveSend({ t: "start" }); aoa.playTokenDrop(); return; } aoa.playTokenDrop(); status = "playing"; A.gong(); CV.showLine($("callTxt"), BANTER.eyesDown + " " + BANTER.line1); CV.callOpener(BANTER.eyesDown + " " + BANTER.line1); paint(); schedule(2500); };
+$("start").onclick = () => { A.unlock(); CV.unlockCaller(); if (status !== "waiting") return; if (live.on !== false) { liveSend({ t: "start" }); aoa.playTokenDrop(); return; } aoa.playTokenDrop(); status = "playing"; A.gong(); CV.showLine($("callTxt"), BANTER.eyesDown + " " + BANTER.line1); CV.callOpener(BANTER.eyesDown + " " + BANTER.line1); paint(); schedule(2500); };
 $("next").onclick = () => { A.unlock(); if (live.on !== false) { liveSend({ t: "next" }); return; } clearTimeout(timer); nextBall(); };
 $("newgame").onclick = () => { aoa.playTokenDrop(); if (live.on !== false) { liveSend({ t: "newgame" }); return; } newGame(); };
 $("callerImg").onclick = () => { caller = AVATARS[(AVATARS.findIndex(a => a.id === caller) + 1) % AVATARS.length].id; if (live.on) liveSend({ t: "caller", caller }); paint(); };
@@ -332,9 +334,9 @@ import("/js/pubBots.js?v=pub1").then(({ mountPubBots }) => {
   const left = document.querySelector(".pright");
   const ui = mountPubBots({ where: "play", send: liveSend, controlsHost: left, stripHost: left,
     ownerHost: document.querySelector(".psettings"), isOwner: () => { try { return !!getProfile().owner; } catch { return false; } } });
-  // sit the pub controls right after the Auto-call row, above Sound settings
-  const bar = ui.bar, stages = document.getElementById("stages");
-  if (bar && stages) { stages.after(bar); bar.after(ui.strip); }
+  // Tidy-up (26 Dec 2026): bot controls + owner dials live in the ⚙️ menu; the live screen keeps only the compact hall badge.
+  const stages = document.getElementById("stages");
+  if (stages && ui.strip) stages.after(ui.strip);
   // keep the pub strip clear of the fixed bottom dock
   const keepClear = () => { const dock = document.querySelector(".dock"); if (dock) document.body.style.paddingBottom = (dock.getBoundingClientRect().height + 28) + "px"; };
   setTimeout(keepClear, 200); window.addEventListener("resize", keepClear);

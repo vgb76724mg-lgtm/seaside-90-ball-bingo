@@ -47,7 +47,21 @@ function wakeSilent(c) {
   // A 1-sample silent buffer started inside the gesture wakes iOS WebKit audio.
   try { const b = c.createBuffer(1, 1, 22050); const src = c.createBufferSource(); src.buffer = b; src.connect(c.destination); src.start(0); } catch {}
 }
+// iOS also blocks HTML5 Audio started later (outside the tap). Playing a silent
+// element once inside the Eyes Down / Caller tap unlocks later clip playback.
+let silentAudio = null;
+const SILENT_WAV = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAAB9AAACABAAZGF0YQAAAAAA";
+function primeHtmlAudio() {
+  try {
+    if (typeof Audio === "undefined") return;
+    if (!silentAudio) { silentAudio = new Audio(SILENT_WAV); silentAudio.preload = "auto"; }
+    silentAudio.muted = true;
+    const p = silentAudio.play();
+    if (p && p.then) p.then(() => { try { silentAudio.pause(); silentAudio.currentTime = 0; } catch {} }).catch(() => {});
+  } catch {}
+}
 export function unlockCaller() {
+  primeHtmlAudio();
   if (hasTTS()) {
     try {
       pickVoices();

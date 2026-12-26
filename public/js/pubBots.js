@@ -43,6 +43,16 @@ body.phone .pubChip img{width:36px;height:36px}
 .pubOwner input.pin{width:80px;font-size:18px;padding:4px 8px;border-radius:8px}
 .pubOwner .btn.on{outline:3px solid #ff4f9a}
 .pubOwner .err{color:#ff8a80;font-weight:800}
+.pubMenu{margin:4px 0 2px;padding:8px 10px;border:2px solid #ffd23f88;border-radius:16px;background:#ffffff0d}
+.pubMenu h3{margin:2px 0 6px;font-size:18px}
+.pubMenu .pubAutoRow{width:100%;margin:0 0 8px;min-height:52px}
+.pubBar.inMenu{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.pubBar.inMenu .btn{min-height:46px;font-size:15px;padding:.3em .3em;white-space:normal}
+.pubBar.inMenu .pubCount{grid-column:1/-1;justify-self:center}
+.pubMenu .pubOwner{margin-top:8px}
+.pubMenu .pubOwner .btn{min-height:44px;min-width:44px}
+.pubMenu .pubOwner input.pin{min-height:44px}
+.optsHubLink{display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:14px;border:2px solid #ffd54f;background:#ffffff14;color:#fff;font-weight:900;font-size:17px;text-decoration:none;margin:2px 0}
 `;
   document.head.appendChild(st);
 }
@@ -55,10 +65,31 @@ body.phone .pubChip img{width:36px;height:36px}
 export function mountPubBots({ where, send, controlsHost, stripHost, ownerHost, isOwner }) {
   css();
   const controls = where !== "ticket";
+  // Tidy-up (26 Dec 2026): on solo /play the bot controls live inside the options menu, never on the live play screen.
+  const inMenu = where === "play";
+  let menuHost = null;
+  if (inMenu) {
+    const card = document.querySelector("#optsMenu .optsCard");
+    if (card) {
+      menuHost = document.createElement("div"); menuHost.className = "pubMenu"; menuHost.dataset.testid = "pub-menu-play";
+      const done = card.querySelector(".optsClose");
+      if (done) card.insertBefore(menuHost, done); else card.appendChild(menuHost);
+      controlsHost = menuHost;
+      ownerHost = menuHost;
+    }
+  }
   let bar = null;
   if (controls && controlsHost) {
-    bar = document.createElement("div"); bar.className = "pubBar"; bar.dataset.testid = "pub-bot-bar-" + where;
-    bar.innerHTML = '<button type="button" class="btn pubFill" data-testid="pub-fill-' + where + '">🍻 + Fill Hall with Pub Bots</button>' +
+    bar = document.createElement("div"); bar.className = "pubBar" + (inMenu ? " inMenu" : ""); bar.dataset.testid = "pub-bot-bar-" + where;
+    if (inMenu && menuHost) {
+      const h = document.createElement("h3"); h.className = "pubMenuHead"; h.textContent = "🍻 Pub Bots"; menuHost.appendChild(h);
+      const tog = document.createElement("button"); tog.type = "button"; tog.className = "pubAutoRow"; tog.dataset.testid = "pub-autofill-play";
+      tog.setAttribute("role", "switch");
+      tog.innerHTML = '<span><b>🍻 Auto-Fill Hall</b><small>Pub regulars fill empty seats when real players are light</small></span><span class="sw">ON</span>';
+      tog.onclick = () => send({ t: "pubAutoFill", on: tog.getAttribute("aria-checked") !== "true" });
+      menuHost.appendChild(tog);
+    }
+    bar.innerHTML = '<button type="button" class="btn pubFill" data-testid="pub-fill-' + where + '">🍻 ' + (inMenu ? '+ Fill Hall' : '+ Fill Hall with Pub Bots') + '</button>' +
       '<button type="button" class="btn" data-testid="pub-add-' + where + '">+1 Bot</button>' +
       '<button type="button" class="btn" data-testid="pub-clear-' + where + '">Clear Bots</button>' +
       '<span class="pubCount" data-testid="pub-count-' + where + '" hidden></span>';
@@ -97,6 +128,12 @@ export function mountPubBots({ where, send, controlsHost, stripHost, ownerHost, 
     };
     owner._draw = draw;
   }
+  if (inMenu && menuHost) {
+    const hub = document.createElement("a"); hub.className = "optsHubLink"; hub.href = "https://arcades-on-acid-hub.onrender.com/";
+    hub.dataset.testid = "menu-arcade-hub"; hub.textContent = "← Arcade Hub";
+    const card = menuHost.parentNode; const done = card.querySelector(".optsClose");
+    if (done) card.insertBefore(hub, done); else card.appendChild(hub);
+  }
   let last = null;
   function paintOwner() {
     if (!owner || !unlocked || !last) return;
@@ -132,8 +169,13 @@ export function mountPubBots({ where, send, controlsHost, stripHost, ownerHost, 
       el.title = p.name + " · " + (p.daubed ?? 0) + " of 15 dabbed" + (p.togo != null ? " · " + p.togo + " to go" : "");
       strip.appendChild(el);
     }
+    if (inMenu && bar) {
+      const tog = document.querySelector('[data-testid="pub-autofill-play"]');
+      if (tog) { const on = m.pubAutoFill !== false; tog.classList.toggle("on", on); tog.setAttribute("aria-checked", on); tog.querySelector(".sw").textContent = on ? "ON" : "OFF"; }
+    }
     paintOwner();
   }
+
 
   const timers = new Map();
   function chat(m) {

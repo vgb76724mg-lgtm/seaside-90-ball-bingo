@@ -38,10 +38,10 @@ test("36 house-bot wallets: SVG avatars, no plain Gav/Gavin, each pays 100 into 
   for (const b of roster.bots) assert.ok(fs.existsSync(new URL("../public/avatars/house/" + b.id + ".svg", import.meta.url)), "svg for " + b.id);
 
   const S = await boot();
-  const host = S.client(); await host.open; host.send({ t: "host" }); await sleep(80);
+  const host = S.client(); await host.open; host.send({ t: "host" }); host.send({ t: "pubAutoFill", on: false }); host.send({ t: "pubClear" }); await sleep(80);
   const code = [...S.rooms.keys()].at(-1); const room = S.rooms.get(code);
   host.send({ t: "housebots", count: 36 }); await sleep(80);
-  const house = [...room.players.values()].filter(p => p.isHouse);
+  const house = [...room.players.values()].filter(p => p.isHouse && !p.isPub);
   assert.equal(house.length, 36, "owner dial sets 36 House Players");
   assert.ok(house.every(p => p.avatarSrc === "/avatars/house/" + p.botId + ".svg"), "each House Player shows its own SVG avatar");
   assert.ok(house.every(p => !isReservedOwnerName(p.name)));
@@ -69,7 +69,7 @@ test("36 house-bot wallets: SVG avatars, no plain Gav/Gavin, each pays 100 into 
 
 test("human tickets also pay 100 each; prizes follow the split with floors", async () => {
   const S = await boot();
-  const host = S.client(); await host.open; host.send({ t: "host" }); await sleep(60);
+  const host = S.client(); await host.open; host.send({ t: "host" }); host.send({ t: "pubAutoFill", on: false }); host.send({ t: "pubClear" }); await sleep(60);
   const code = [...S.rooms.keys()].at(-1); const room = S.rooms.get(code);
   host.send({ t: "housebots", count: 0 }); await sleep(40);
   const a = S.client(); await a.open; a.send({ t: "join", room: code, name: "Alice", count: 2 }); await sleep(80);
@@ -89,7 +89,7 @@ async function rigWin(S, room, stage) {
 
 test("winner payload (name, avatar, prize, bot/human) reaches the TV and every player phone", async () => {
   const S = await boot();
-  const host = S.client(); await host.open; host.send({ t: "host" }); await sleep(60);
+  const host = S.client(); await host.open; host.send({ t: "host" }); host.send({ t: "pubAutoFill", on: false }); host.send({ t: "pubClear" }); await sleep(60);
   const code = [...S.rooms.keys()].at(-1); const room = S.rooms.get(code);
   const a = S.client(), b = S.client(); await a.open; await b.open;
   a.send({ t: "join", room: code, name: "Alice", count: 2 });
@@ -114,7 +114,7 @@ test("winner payload (name, avatar, prize, bot/human) reaches the TV and every p
 
 test("simultaneous winners share the prize and the shared win reaches TV and all phones", async () => {
   const S = await boot({ BINGO_SIMUL_CLAIM_MS: "400" });
-  const host = S.client(); await host.open; host.send({ t: "host" }); await sleep(60);
+  const host = S.client(); await host.open; host.send({ t: "host" }); host.send({ t: "pubAutoFill", on: false }); host.send({ t: "pubClear" }); await sleep(60);
   const code = [...S.rooms.keys()].at(-1); const room = S.rooms.get(code);
   const a = S.client(), b = S.client(); await a.open; await b.open;
   a.send({ t: "join", room: code, name: "Alice", count: 1 });
@@ -142,7 +142,7 @@ test("reserved names: plain Gav/Gavin blocked unless owner phone with PIN 4444; 
   assert.equal(isReservedOwnerName("Gav B"), false);
   assert.equal(isReservedOwnerName("Gavin 2"), false);
   const S = await boot();
-  const host = S.client(); await host.open; host.send({ t: "host" }); await sleep(60);
+  const host = S.client(); await host.open; host.send({ t: "host" }); host.send({ t: "pubAutoFill", on: false }); host.send({ t: "pubClear" }); await sleep(60);
   const code = [...S.rooms.keys()].at(-1);
   const x = S.client(); await x.open; x.send({ t: "join", room: code, name: " gavin " }); await sleep(80);
   assert.equal(x.last("error").code, "reserved_name");
@@ -161,7 +161,7 @@ test("reserved names: plain Gav/Gavin blocked unless owner phone with PIN 4444; 
 
 test("selfie sprite from the Acid Wallet is carried to the TV player list", async () => {
   const S = await boot();
-  const host = S.client(); await host.open; host.send({ t: "host" }); await sleep(60);
+  const host = S.client(); await host.open; host.send({ t: "host" }); host.send({ t: "pubAutoFill", on: false }); host.send({ t: "pubClear" }); await sleep(60);
   const code = [...S.rooms.keys()].at(-1);
   const selfie = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
   const a = S.client(); await a.open; a.send({ t: "join", room: code, name: "Selfie Sal", selfie }); await sleep(80);

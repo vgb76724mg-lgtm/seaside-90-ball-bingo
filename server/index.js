@@ -27,8 +27,14 @@ export function isReservedOwnerName(name) { const t = String(name || "").trim().
 export const SIMUL_CLAIM_MS = Number(process.env.BINGO_SIMUL_CLAIM_MS ?? 0);
 // Pub / bingo-hall false call (25 Dec 2026, JS47): snappy 2-beat flow — immediate slight pause + "FALSE CALL!" flash with a
 // shuffled crowd grumble, then the "Eyes down!" lap as the draw resumes. No "checking the card" beat. Owner dials via host message.
-export const FALSE_CALL_DEFAULTS = { pauseOn: true, pauseMs: 2000, cooldownMs: 20000, houseBot: true, eyesDownResume: true };
+// 26 Dec 2026 (JS47): Gavin — "our new false call feature only works once? Make it work / kick in more!!"
+// House Player false calls now happen several times a game (owner dial "False Calls / Game" 0–8, default 4),
+// spaced 5–7 balls apart, rotating so the same House Player never shouts twice in a row.
+export const FALSE_CALL_DEFAULTS = { pauseOn: true, pauseMs: 2000, cooldownMs: 20000, houseBot: true, eyesDownResume: true, maxFalseCallsPerGame: 4 };
 const FALSE_CALL_LIMITS = { pauseMs: [800, 4000, 200], cooldownMs: [5000, 60000, 5000] };
+export const HOUSE_FALSE_FIRST_BALL = 6;   // no House Player false call before ball 6
+export const HOUSE_FALSE_GAP_BALLS = [5, 7]; // 5–7 balls between hall false calls (never back-to-back)
+export const HOUSE_FALSE_BALL_CHANCE = 0.14; // lively per-ball chance once eligible
 export function normaliseFalseCallCfg(src, base = FALSE_CALL_DEFAULTS) {
   const out = { ...base };
   if (!src || typeof src !== "object") return out;
@@ -38,9 +44,15 @@ export function normaliseFalseCallCfg(src, base = FALSE_CALL_DEFAULTS) {
     const [lo, hi, step] = FALSE_CALL_LIMITS[k];
     out[k] = Math.max(lo, Math.min(hi, Math.round(v / step) * step));
   }
+  if (src.maxFalseCallsPerGame !== undefined && src.maxFalseCallsPerGame !== null && src.maxFalseCallsPerGame !== "") {
+    const v = Number(src.maxFalseCallsPerGame);
+    if (Number.isFinite(v)) out.maxFalseCallsPerGame = Math.max(0, Math.min(8, Math.round(v)));
+  }
   return out;
 }
-const houseFalseChance = () => { const v = Number(process.env.BINGO_HOUSE_FALSE_CHANCE ?? 0.28); return Number.isFinite(v) ? v : 0.28; }; // share of games with one cheeky House Player false call
+// Per-ball chance of a House Player false call. BINGO_HOUSE_FALSE_CHANCE=0 switches them off (used by tests).
+const houseFalseChance = () => { const v = Number(process.env.BINGO_HOUSE_FALSE_CHANCE ?? HOUSE_FALSE_BALL_CHANCE); return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : HOUSE_FALSE_BALL_CHANCE; };
+const houseFalseGap = () => HOUSE_FALSE_GAP_BALLS[0] + Math.floor(Math.random() * (HOUSE_FALSE_GAP_BALLS[1] - HOUSE_FALSE_GAP_BALLS[0] + 1));
 const simulMs = () => Math.max(0, Number(process.env.BINGO_SIMUL_CLAIM_MS ?? SIMUL_CLAIM_MS) || 0); // claims landing within this window share the prize
 export const MAX_HOUSE_BOTS = 36;
 export const DEFAULT_HOUSE_BOTS = process.env.BINGO_HOUSE_BOTS !== undefined && process.env.BINGO_HOUSE_BOTS !== "" ? Math.max(0, Math.min(MAX_HOUSE_BOTS, Number(process.env.BINGO_HOUSE_BOTS) || 0)) : null;
@@ -121,9 +133,13 @@ export function createBingoServer() {
     for (const p of room.players.values()) p.falseCallCount = 0; // per-game false-call tally (name shown from the 2nd)
     for (const p of pubOf(room)) { p.pubOneToGo = new Set(); p.pubLastLine = ""; }
     room.pubLastBanterBall = -99; room.pubLastBanterAt = 0;
-    // Rare cheeky House Player false call: planned for ~28% of games, fired once after 8–12 balls.
-    room.houseFalseDone = false;
-    room.houseFalsePlan = room.falseCall && room.falseCall.houseBot && Math.random() < houseFalseChance() ? 8 + Math.floor(Math.random() * 5) : 0;
+    // Cheeky House Player false calls: several per game (up to maxFalseCallsPerGame), spaced out.
+    room.houseFalseCount = 0;
+    room.houseFalseStageCount = {};
+    room.lastHallFalseBall = -99; // ball number of the last hall false call (House Player or player)
+    room.hallFalseGap = houseFalseGap();
+    room.lastHouseFalsePid = null;
+    room.houseFalseLog = [];
   }
   const humansOf = room => [...room.players.values()].filter(p => !p.isHouse);
   const houseOf = room => [...room.players.values()].filter(p => p.isHouse);
@@ -136,7 +152,11 @@ export function createBingoServer() {
     // Shuffle-bag rotation: every name is used before any repeats.
     const taken = new Set([...humansOf(room), ...pubOf(room)].map(p => p.name));
     const names = [];
-    while (names.length < want) {
+    // Guard: pub regulars (auto-filled by default) can share a name with a roster House Player (e.g. Brenda),
+    // so fewer than 36 names may be free. Stop once a full lap of the bag finds nobody new, instead of spinning forever.
+    const maxNames = HOUSE_NAMES.filter(n => !taken.has(n)).length;
+    const wantNames = Math.min(want, maxNames);
+    while (names.length < wantNames) {
       if (!room.houseBag || !room.houseBag.length) { room.houseBag = HOUSE_NAMES.slice(); for (let i = room.houseBag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [room.houseBag[i], room.houseBag[j]] = [room.houseBag[j], room.houseBag[i]]; } }
       const n = room.houseBag.pop(); if (!taken.has(n) && !names.includes(n)) names.push(n);
     }
@@ -231,8 +251,8 @@ export function createBingoServer() {
     }, HOUSE_REACT_MIN + Math.random() * 1000);
   }
   function makeRoom() {
-    const room = { code: newCode(), hosts: new Set(), players: new Map(), speed: "slow", timer: null, caller: "old_bo", maxTickets: 6, houseBots: DEFAULT_HOUSE_BOTS, falseCall: { ...FALSE_CALL_DEFAULTS }, falseCallTimers: [], pubCap: PUB_MAX, pubBanterOn: true, pubBag: [], pubLastBanterBall: -99, pubLastBanterAt: 0 };
-    freshGame(room); rooms.set(room.code, room); return room;
+    const room = { code: newCode(), hosts: new Set(), players: new Map(), speed: "slow", timer: null, caller: "old_bo", maxTickets: 6, houseBots: DEFAULT_HOUSE_BOTS, falseCall: { ...FALSE_CALL_DEFAULTS }, falseCallTimers: [], pubCap: PUB_MAX, pubBanterOn: true, pubAutoFill: true, pubManual: false, pubBag: [], pubLastBanterBall: -99, pubLastBanterAt: 0 };
+    freshGame(room); syncPubAuto(room); rooms.set(room.code, room); return room;
   }
   /** Between games = before the first ball, or after Full House while waiting for New Game. */
   const betweenGames = room => room.called.length === 0 || room.status === "over";
@@ -250,7 +270,7 @@ export function createBingoServer() {
       hallCount: room.players.size, humanCount: humansOf(room).length, houseCount: houseOf(room).length,
       ...potView(room), ticketCost: TICKET_COST, houseBots: Number.isInteger(room.houseBots) ? room.houseBots : null, funOnly: true,
       falseCall: { ...room.falseCall }, falseCallPaused: !!room.falseCallActive,
-      pubBots: pubOf(room).length, pubCap: room.pubCap, pubBanterOn: !!room.pubBanterOn,
+      pubBots: pubOf(room).length, pubCap: room.pubCap, pubBanterOn: !!room.pubBanterOn, pubAutoFill: room.pubAutoFill !== false,
       players: [...room.players.values()].map(p => ({ pid: p.pid, name: p.name, avatar: p.avatar, avatarSrc: p.selfie || p.avatarSrc || null, botBalance: p.isHouse ? botBal(p) : undefined, count: p.count, online: p.isHouse ? true : p.sockets.size > 0, isHouse: !!p.isHouse, isPub: !!p.isPub, pubKey: p.pubKey || undefined, daubed: p.isPub ? daubedNumbers(p.tickets, room.called).length : undefined, waiting: !!p.waitingNext, togo: p.waitingNext ? null : playerToGo(room, p) })),
     };
   }
@@ -277,6 +297,8 @@ export function createBingoServer() {
     }
     // Gavin (25 Dec 2026): "Name comes up on screen after 2nd false call" — the 1st false call by a player / House Player
     // stays anonymous in the room broadcast (no name, no pid); from their 2nd false call in the game the name is shown.
+    // Spacing: any hall false call (player or House Player) starts a fresh 5–7 ball gap before the next House Player one.
+    room.lastHallFalseBall = room.called.length; room.hallFalseGap = houseFalseGap();
     p.falseCallCount = (p.falseCallCount || 0) + 1;
     const revealName = p.falseCallCount >= 2;
     const base = { t: "falsecall", revealName, falseCallCount: p.falseCallCount, house, stage: room.stage, gameId: room.gameId, pauseMs, paused, eyesDownResume: !!cfg.eyesDownResume };
@@ -299,16 +321,35 @@ export function createBingoServer() {
     clearFalseCall(room); room.falseCallActive = false;
     broadcast(room, { t: "falsecall", beat: "cancel" });
   }
-  /** Rare cheeky House Player false call: max 1 per game, after 8–12 balls, never when a real win is on or the room is paused. */
+  /** Cheeky House Player false calls (26 Dec 2026): up to maxFalseCallsPerGame per game (default 4), from ball 6,
+   *  5–7 balls apart, a lively per-ball chance, at most ceil(cap/2) per prize stage so they spread across
+   *  1 Line, 2 Lines and Full House. Never when a real win is on or the room is paused; rotates House Players. */
   function maybeHouseFalseCall(room) {
-    if (!room.houseFalsePlan || room.houseFalseDone || !room.falseCall.houseBot) return;
-    if (room.status !== "playing" || room.called.length < room.houseFalsePlan) return;
+    const cfg = room.falseCall;
+    const cap = Math.max(0, Math.min(8, Number(cfg.maxFalseCallsPerGame ?? FALSE_CALL_DEFAULTS.maxFalseCallsPerGame) || 0));
+    if (!cfg.houseBot || cap <= 0 || houseFalseChance() <= 0) return;
+    if ((room.houseFalseCount || 0) >= cap) return;
+    if (room.status !== "playing" || room.stage > 3) return;
+    const n = room.called.length;
+    if (n < HOUSE_FALSE_FIRST_BALL) return;
+    if (n - (room.lastHallFalseBall ?? -99) < (room.hallFalseGap || HOUSE_FALSE_GAP_BALLS[0])) return;
+    const perStage = Math.max(1, Math.ceil(cap / 2));
+    room.houseFalseStageCount = room.houseFalseStageCount || {};
+    if ((room.houseFalseStageCount[room.stage] || 0) >= perStage) return;
     if (roomPaused(room) || room.pendingWin || room.falseCallActive) return;
     if (anyValidClaim(room)) return; // a real win is about to happen — don't step on it
-    const hs = houseOf(room).filter(p => !verifyClaim(p.tickets, room.called, room.stage).ok);
+    if (Math.random() >= houseFalseChance()) return;
+    let hs = houseOf(room).filter(p => !p.waitingNext && !verifyClaim(p.tickets, room.called, room.stage).ok);
     if (!hs.length) return;
-    room.houseFalseDone = true;
-    startFalseCall(room, hs[Math.floor(Math.random() * hs.length)], { house: true });
+    // Rotate: never the same House Player twice in a row when another one is available.
+    const others = hs.filter(p => p.pid !== room.lastHouseFalsePid);
+    if (others.length) hs = others;
+    const pick = hs[Math.floor(Math.random() * hs.length)];
+    room.houseFalseCount = (room.houseFalseCount || 0) + 1;
+    room.houseFalseStageCount[room.stage] = (room.houseFalseStageCount[room.stage] || 0) + 1;
+    room.lastHouseFalsePid = pick.pid;
+    (room.houseFalseLog = room.houseFalseLog || []).push({ ball: n, stage: room.stage, pid: pick.pid, name: pick.name });
+    startFalseCall(room, pick, { house: true });
   }
 
   // ---------- 1-tap Pub Hall House Bots (JS47) ----------
@@ -347,6 +388,19 @@ export function createBingoServer() {
     if (room.houseTimer) { clearTimeout(room.houseTimer); room.houseTimer = null; }
     broadcast(room, publicState(room));
     if (room.status === "playing") checkHouseClaims(room);
+  }
+  // Auto-Fill Hall (ON by default, 26 Dec 2026): when real players are light, seat the Pub Regulars up to the owner bot count.
+  // Each real player beyond the first takes a pub bot's seat, so bots step aside gracefully as friends join.
+  function autoPubTarget(room) { return Math.max(0, room.pubCap - Math.max(0, humansOf(room).length - 1)); }
+  function syncPubAuto(room, force) {
+    if (room.pubAutoFill === false || (room.pubManual && !force)) return false;
+    const want = autoPubTarget(room);
+    let pubs = pubOf(room);
+    if (pubs.length === want) return false;
+    while (pubs.length > want) { const q = pubs.pop(); room.players.delete(q.pid); }
+    while (pubs.length < want) { if (!seatPubBot(room)) break; pubs = pubOf(room); }
+    if (room.status === "playing") checkHouseClaims(room);
+    return true;
   }
   const pickLine = (arr, p) => { const pool = (arr || []).filter(x => x !== p.pubLastLine); const t = (pool.length ? pool : arr || [])[Math.floor(Math.random() * (pool.length || (arr || []).length || 1))] || ""; p.pubLastLine = t; return t; };
   function pubChat(room, p, text, kind) {
@@ -456,6 +510,7 @@ export function createBingoServer() {
         }
         if (restarted) { for (const q of room.players.values()) sendTickets(room, q); broadcast(room, { t: "freshstart", name: p.name }); }
         else sendTickets(room, p);
+        if (isNew) syncPubAuto(room); // pub bots step aside for real players
         send(ws, publicState(room)); broadcast(room, publicState(room));
         return;
       }
@@ -527,15 +582,22 @@ export function createBingoServer() {
           if (room.status === "waiting") { buyIn(room); room.status = "playing"; broadcast(room, { t: "eyesdown", line: BANTER.eyesDown }); broadcast(room, publicState(room)); room.pausedUntil = Date.now() + 3500; schedule(room); }
         } else if (m.t === "next") { if (room.status === "waiting") { buyIn(room); room.status = "playing"; } clearTimeout(room.timer); nextBall(room); }
         else if (m.t === "speed" && SPEEDS[m.speed] !== undefined) { room.speed = m.speed; schedule(room); broadcast(room, publicState(room)); }
-        else if (m.t === "pubFill") { setPubCount(room, room.pubCap); }
-        else if (m.t === "pubAdd") { setPubCount(room, pubOf(room).length + 1); }
-        else if (m.t === "pubClear") { setPubCount(room, 0); }
+        else if (m.t === "pubFill") { room.pubManual = true; setPubCount(room, room.pubCap); }
+        else if (m.t === "pubAdd") { room.pubManual = true; setPubCount(room, pubOf(room).length + 1); }
+        else if (m.t === "pubClear") { room.pubManual = true; setPubCount(room, 0); }
+        else if (m.t === "pubAutoFill") {
+          // Host / solo Auto-Fill Hall toggle (lives in the ⚙️ menu). Switching it back ON re-fills the light hall.
+          room.pubAutoFill = m.on !== false;
+          if (room.pubAutoFill) { room.pubManual = false; syncPubAuto(room, true); }
+          broadcast(room, publicState(room));
+        }
         else if (m.t === "pubSettings") {
           // Owner dials: bot count 1–6 and banter on/off, checked server-side against the Owner PIN.
           if (String(m.pin || "") !== OWNER_PIN) { send(ws, { t: "pub_settings_result", ok: false, msg: "Wrong PIN" }); return; }
           if (m.cap !== undefined) { const c = Math.floor(Number(m.cap)); if (Number.isFinite(c)) room.pubCap = Math.max(1, Math.min(PUB_MAX, c)); }
           if (typeof m.banter === "boolean") room.pubBanterOn = m.banter;
           if (pubOf(room).length > room.pubCap) setPubCount(room, room.pubCap);
+          syncPubAuto(room);
           send(ws, { t: "pub_settings_result", ok: true, pubCap: room.pubCap, pubBanterOn: room.pubBanterOn });
           broadcast(room, publicState(room));
         }
@@ -549,8 +611,6 @@ export function createBingoServer() {
         else if (m.t === "falsecallcfg") {
           // Owner dials (the TV/Solo UI keeps them behind the Owner PIN).
           room.falseCall = normaliseFalseCallCfg(m.cfg, room.falseCall);
-          if (!room.falseCall.houseBot) room.houseFalsePlan = 0;
-          else if (!room.houseFalsePlan && !room.houseFalseDone && room.called.length < 8) room.houseFalsePlan = Math.random() < houseFalseChance() ? 8 + Math.floor(Math.random() * 5) : 0;
           broadcast(room, publicState(room));
         }
         else if (m.t === "caller" && AVATAR_IDS.includes(m.caller)) { room.caller = m.caller; broadcast(room, publicState(room)); }
@@ -561,7 +621,7 @@ export function createBingoServer() {
           if (betweenGames(room)) for (const p of room.players.values()) if (p.count > m.max) { p.count = m.max; p.tickets = generateTickets(p.count); sendTickets(room, p); }
           broadcast(room, publicState(room));
         }
-        else if (m.t === "newgame") { clearTimeout(room.timer); for (const p of room.players.values()) if (p.count > room.maxTickets) p.count = room.maxTickets; freshGame(room); for (const p of room.players.values()) sendTickets(room, p); broadcast(room, publicState(room)); }
+        else if (m.t === "newgame") { clearTimeout(room.timer); for (const p of room.players.values()) if (p.count > room.maxTickets) p.count = room.maxTickets; freshGame(room); syncPubAuto(room); for (const p of room.players.values()) sendTickets(room, p); broadcast(room, publicState(room)); }
       }
     });
     ws.on("close", () => {
