@@ -8,6 +8,7 @@ import { paintAutoLook } from "/js/autoDabLook.js";
 import { STAGES, BANTER } from "/shared/bingo.js";
 import { handleFalseCallBeat, quietFalseCallToast } from "/js/false-call.js?v=dab4";
 import { setupOptionsMenu, paintCounts } from "/js/options.js?v=dab2";
+import { celebrateWin, stopWinLights, mountWinLightsToggle } from "/js/winLights.js?v=dab7";
 import { bindInviteButton } from "/js/inviteShare.js";
 import { saveProfile } from "/js/aoaProfile.js";
 import { mountJoinWallet, mountGameWallet, paintGameWallet, winnerCelebration, creditWinOnce, getProfile, ownerBits, isReservedOwnerName, RESERVED_NAME_MSG } from "/js/aoaWalletUI.js";
@@ -179,14 +180,14 @@ function handle(m) {
   if (window.__pubBots) window.__pubBots.onMessage(m);
   if (m.t === "error") { $("err").textContent = m.msg; if (m.code === "reserved_name") { walletUI.openEditor(); walletUI.showError(m.msg); } joined = false; $("joinScreen").hidden = false; $("gameScreen").hidden = true; if (!qs.get("room")) { room = ""; } return; }
   if (m.t === "tickets") {
-    if (m.gameId != null && m.gameId !== gameId) { if (gameId != null) tv.clearDabs(); gameId = m.gameId; }
+    if (m.gameId != null && m.gameId !== gameId) { if (gameId != null) { tv.clearDabs(); stopWinLights(); } gameId = m.gameId; }
     pid = m.pid; localStorage.setItem("bingo90.pid." + room, pid);
     me.name = m.name; me.avatar = m.avatar; me.count = m.count; saveMe(); selCnt(); paintMe();
     applyDefault2(m.tickets.length);
     syncBetweenNudge();
     tv.setTickets(m.tickets); showGame(); updateClaim(); document.body.classList.toggle("manyTk", m.tickets.length >= 2);
   } else if (m.t === "state") {
-    if (m.gameId != null && m.gameId !== gameId) { if (gameId != null) tv.clearDabs(); gameId = m.gameId; }
+    if (m.gameId != null && m.gameId !== gameId) { if (gameId != null) { tv.clearDabs(); stopWinLights(); } gameId = m.gameId; }
     if (m.status === "over" && state && state.status !== "over") window.__bingoFeedback?.onGameEnd?.(); // OLL-349
     state = m; tv.stage = m.stage; tv.setCalled(m.called, { ended: m.status === "over" }); renderStages(m.stage, m.status);
     if (default2Pending) applyDefault2(null);
@@ -204,13 +205,13 @@ function handle(m) {
   else if (m.t === "count_result") { if (!m.ok) { toast(m.msg, 2800); selCnt(); } else if (m.nextGame) toast("Fresh tickets for the next game ✔", 1800); }
   else if (m.t === "claim_result" && !m.ok) {
     if (m.falseCall) return; // the hall-wide FALSE CALL banner + crowd lap covers it (no duplicate toast)
-    if (m.quiet) { quietFalseCallToast(toast, m.msg); return; }
-    A.buzz(); toast(m.msg === BANTER.bogus ? "Not yet — false call! 🙈 " + m.msg : m.msg, 3000);
+    if (m.quiet) { A.playFalseCallPart1(); quietFalseCallToast(toast, m.msg); return; } // quick invalid claim: Part 1 buzzer only
+    A.falseCallTwoParts(); toast(m.msg === BANTER.bogus ? "Not yet — false call! 🙈 " + m.msg : m.msg, 3000);
   }
   else if (m.t === "falsecall") { handleFalseCallBeat(m, { eyesDownSound: false }); } // phones hear the crowd lap; the TV calls "Eyes down!"
   else if (m.t === "freshstart") { toast("📲 " + m.name + " joined — fresh game, new tickets for everyone!", 3200); }
   else if (m.t === "win") {
-    A.fanfare(m.stage); aoa.playTillKaChing(m.stage >= 3 ? 6 : m.stage >= 2 ? 5 : 4);
+    A.winSound(m.stage); celebrateWin(m.stage, 6500); aoa.playTillKaChing(m.stage >= 3 ? 6 : m.stage >= 2 ? 5 : 4);
     const mine = m.pid === pid;
     const winners = Array.isArray(m.winners) && m.winners.length ? m.winners : [{ pid: m.pid, prize: m.prize }];
     const iWon = winners.some(w => w.pid === pid);
@@ -243,6 +244,7 @@ function flashAuto() {
 }
 tv.onChange = () => flashAuto();
 const optionsMenu = setupOptionsMenu($("optsBtn"), "bingo90.opts", applyOpts);
+mountWinLightsToggle(optionsMenu.menu.querySelector(".optsCard"), { before: optionsMenu.menu.querySelector(".optsClose") });
 { const ct = $("changeT"); ct.hidden = false; optionsMenu.menu.querySelector(".optsClose").before(ct); }
 $("undo").onclick = () => { A.unlock(); if (!tv.undoLast()) toast("Nothing to undo yet", 1200); };
 $("claim").onclick = () => {

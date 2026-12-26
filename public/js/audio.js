@@ -34,6 +34,7 @@ export function unlock() {
       try { const b = ctx.createBuffer(1, 1, 22050); const src = ctx.createBufferSource(); src.buffer = b; src.connect(ctx.destination); src.start(0); } catch {}
     }
   } catch { ctx = null; }
+  try { preloadFairgroundLaps(); } catch {}
 }
 // First tap anywhere (touch, pointer or click) unlocks Web Audio on iPhone / X's WKWebView.
 if (typeof window !== "undefined") {
@@ -154,6 +155,113 @@ export function ballTumble(lead = 0.6) {
   return true;
 }
 
+// ---- Fairground sound laps (26 Dec 2026, JS47): Gavin-approved MP3 laps played through the unlocked Web Audio context.
+// iOS Safari safe: fetched + decoded once (cached in memory, warmed on the first unlock tap) and played via
+// AudioBufferSourceNode, so they fire instantly from WebSocket callbacks. If a lap can't be decoded (offline / old
+// browser) the old synth sound plays instead. Level follows the SFX volume + master mute.
+// Lap 2 (false call) is split into two parts per Gavin: Part 1 buzzer, Part 2 pub crowd boo.
+const LAP_URLS = {
+  win: "/sfx/fairground_win.mp3",
+  buzzer: "/sfx/false_call_buzzer.mp3",
+  boo: "/sfx/false_call_boo_crowd.mp3",
+  between: "/sfx/between_rounds_bell.mp3",
+  horn: "/sfx/clown_horn_honk.mp3",
+  line: "/sfx/line_win_clap_grumble.mp3",
+};
+const lapBuffers = new Map(), lapPending = new Map(), lapFailed = new Set();
+export const lapLog = [];
+function lapNote(e) { lapLog.push({ at: Math.round(performance.now()), ...e }); if (lapLog.length > 60) lapLog.shift(); }
+function decodeLap(name) {
+  if (lapBuffers.has(name)) return Promise.resolve(lapBuffers.get(name));
+  if (lapPending.has(name)) return lapPending.get(name);
+  if (!ctx || typeof fetch !== "function") return Promise.resolve(null);
+  const c = ctx;
+  const p = (async () => {
+    try {
+      const res = await fetch(LAP_URLS[name]);
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const arr = await res.arrayBuffer();
+      const buf = await new Promise((resolve, reject) => {
+        let done = false;
+        const ok = b => { if (!done) { done = true; resolve(b); } };
+        const bad = e => { if (!done) { done = true; reject(e); } };
+        const r = c.decodeAudioData(arr.slice(0), ok, bad); // callback form keeps old iOS Safari happy
+        if (r && r.then) r.then(ok, bad);
+      });
+      lapBuffers.set(name, buf); lapFailed.delete(name);
+      return buf;
+    } catch { lapFailed.add(name); return null; }
+    finally { lapPending.delete(name); }
+  })();
+  lapPending.set(name, p);
+  return p;
+}
+export function preloadFairgroundLaps() { if (!ctx) return; for (const k of Object.keys(LAP_URLS)) decodeLap(k); }
+// Each lap "channel" keeps its own current source so Part 2 can follow Part 1 without cutting it off,
+// while a repeat of the same lap (or a new win) replaces the previous one instead of stacking.
+const lapLive = {};
+function startLap(name, buf, { when = 0, gain = 1, stage } = {}) {
+  const prev = lapLive[name];
+  if (prev) { try { prev.stop(0); } catch {} }
+  const src = ctx.createBufferSource(), g = ctx.createGain();
+  src.buffer = buf;
+  g.gain.value = Math.min(1, sv()) * gain;
+  src.connect(g); g.connect(ctx.destination);
+  lapLive[name] = src;
+  src.onended = () => { if (lapLive[name] === src) delete lapLive[name]; };
+  src.start(ctx.currentTime + Math.max(0, when));
+  lapNote({ lap: name, played: true, stage, when, ctxState: ctx.state });
+}
+/**
+ * Play a fairground lap. fallback() is the old synth sound, used only if the MP3 can't be decoded/played.
+ * If the MP3 is still decoding, wait briefly for it; if it takes too long, use the fallback and drop the late MP3.
+ */
+function playLap(name, fallback, opts = {}) {
+  unlock();
+  if (!sv()) { lapNote({ lap: name, played: false, reason: "sfx muted" }); return false; }
+  if (!ctx) { try { fallback && fallback(); } catch {} return false; }
+  const useFallback = why => { lapNote({ lap: name, played: false, fallback: true, reason: why }); try { fallback && fallback(); } catch {} };
+  if (lapBuffers.has(name)) { try { startLap(name, lapBuffers.get(name), opts); return true; } catch { useFallback("start failed"); return false; } }
+  let settled = false;
+  const timer = setTimeout(() => { if (!settled) { settled = true; useFallback("decode slow"); } }, 700);
+  decodeLap(name).then(buf => {
+    if (settled) return; settled = true; clearTimeout(timer);
+    if (!buf) { lapFailed.delete(name); useFallback("decode failed"); return; }
+    try { if (ctx.state !== "running") { const r = ctx.resume(); if (r && r.catch) r.catch(() => {}); } startLap(name, buf, opts); }
+    catch { useFallback("start failed"); }
+  }).catch(() => { if (!settled) { settled = true; clearTimeout(timer); useFallback("decode error"); } });
+  return true;
+}
+/** 1 Line / 2 Lines / Full House win lap (replaces the old synth fanfare). Full House plays at full level. */
+export function fairgroundWin(stage = 1) { return playLap("win", () => fanfare(stage), { stage, gain: stage >= 3 ? 1 : 0.92 }); }
+/** False call Part 1: just the cheeky comic wah-wah buzzer (replaces the old synth buzz). */
+export function playFalseCallBuzzer() { return playLap("buzzer", () => buzz()); }
+/** Clown horn: rubber-bulb "honk honk!" (alternate Part 1 for false calls). */
+export function playClownHorn() { return playLap("horn", () => buzz()); }
+// Shuffle of [buzzer, horn, buzzer, horn] so false calls alternate between the two and never feel samey.
+let part1Bag = [];
+export function nextFalseCallPart1() {
+  if (!part1Bag.length) {
+    part1Bag = Math.random() < 0.5 ? ["buzzer", "horn"] : ["horn", "buzzer"];
+    if (nextFalseCallPart1.last && part1Bag[0] === nextFalseCallPart1.last) part1Bag.reverse();
+  }
+  const pick = part1Bag.shift(); nextFalseCallPart1.last = pick;
+  lapNote({ lap: "part1pick", pick });
+  return pick;
+}
+/** Part 1 of a false call, alternating buzzer / clown horn. */
+export function playFalseCallPart1() { return nextFalseCallPart1() === "horn" ? playClownHorn() : playFalseCallBuzzer(); }
+/** 1 Line / 2 Lines: polite pub clap + cheeky crowd grumble (NOT the big celebration). */
+export function lineWinClap() { return playLap("line", () => fanfare(1)); }
+/** Tiered win sound: Full House = full fairground win lap; 1 Line / 2 Lines = clap + grumble. */
+export function winSound(stage = 1) { return stage >= 3 ? fairgroundWin(stage) : lineWinClap(); }
+/** False call Part 2: just the short pub crowd "boooo / awww!". when = seconds from now. */
+export function playFalseCallBoo(when = 0) { return playLap("boo", null, { when }); }
+/** False BINGO claim: Part 1 buzzer straight away, then Part 2 crowd boo ~0.65 s later. */
+export function falseCallTwoParts(gap = 0.65) { const a = playFalseCallPart1(); playFalseCallBoo(gap); return a; }
+/** Between rounds / New Game: seaside calliope + 3 brass bell dings. */
+export function betweenRoundsBell() { return playLap("between", null); }
+
 // ---- Voice slots: drop MP3s in /voice/ and map them in /voice/voiceSlots.json (or the Host Settings drawer). Keys: "1".."90", eyesDown, win1, win2, win3, bogus, checking.
 const SLOT_KEY = "bingo90.voiceSlots.v1";
 export let voiceSlots = {};
@@ -193,4 +301,4 @@ function tts(text) {
   } catch {}
 }
 
-if (typeof window !== "undefined") { window.__bingoSfx = { ballSfxLog, settings }; }
+if (typeof window !== "undefined") { window.__bingoSfx = { ballSfxLog, settings, lapLog, lapBuffers: () => [...lapBuffers.keys()] }; }

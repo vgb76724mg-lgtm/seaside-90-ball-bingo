@@ -22,10 +22,10 @@ export function setupOptionsMenu(btn, key, onChange) {
   menu.innerHTML = '<div class="optsCard"><h2>⚙️ Ticket options</h2>' + LABELS.map(([k, label, hint]) =>
     '<button type="button" class="optRow" data-opt="' + k + '" role="switch"><span><b>' + label + '</b><small>' + hint + '</small></span><span class="sw"></span></button>').join("") +
     '<div class="aoaFairRow" id="aoaFairRow" style="display:flex;justify-content:center;margin:8px 0"></div>' +
-    '<a class="optsHubLink optsContactLink" id="optsContactLink" data-testid="menu-save-contact" href="/arcades-on-acid.vcf" download="Arcades-on-Acid.vcf" style="display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:14px;border:2px solid #ffd54f;background:#ffffff14;color:#fff;font-weight:900;font-size:17px;text-decoration:none;margin:2px 0">📇 Save Arcades on Acid to Contacts</a>' +
+    '<a class="optsHubLink optsContactLink" id="optsContactLink" data-testid="menu-save-contact" href="/arcades-on-acid.vcf" style="display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:14px;border:2px solid #ffd54f;background:#ffffff14;color:#fff;font-weight:900;font-size:17px;text-decoration:none;margin:2px 0">📇 Save Arcades on Acid to Contacts</a>' +
     '<button type="button" class="btn sun optsClose">Done ✔</button></div>';
   document.body.appendChild(menu);
-  const paint = () => menu.querySelectorAll(".optRow").forEach(r => { const on = !!opts[r.dataset.opt]; r.classList.toggle("on", on); r.setAttribute("aria-checked", on); r.querySelector(".sw").textContent = on ? "ON" : "OFF"; });
+  const paint = () => menu.querySelectorAll(".optRow[data-opt]").forEach(r => { const on = !!opts[r.dataset.opt]; r.classList.toggle("on", on); r.setAttribute("aria-checked", on); r.querySelector(".sw").textContent = on ? "ON" : "OFF"; });
   menu.querySelectorAll(".optRow").forEach(r => r.onclick = () => { opts[r.dataset.opt] = !opts[r.dataset.opt]; saveOpts(key, opts); paint(); onChange(opts); });
   const close = () => { menu.hidden = true; };
   menu.querySelector(".optsClose").onclick = close;

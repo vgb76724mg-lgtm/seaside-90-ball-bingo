@@ -4,7 +4,7 @@
 // then "false_call_resume" ("Eyes down!" lap) as the slight pause ends. No "checking the card" beat on a false call.
 // Sounds are 100% original procedural Web Audio (no recordings, no TTS). Custom host voice slots
 // (bogus / falseCallResume / eyesDown in voiceSlots.json) still win when mapped.
-import { settings, unlock, voiceSlots } from "/js/audio.js?v=dab4";
+import { settings, unlock, voiceSlots, falseCallTwoParts } from "/js/audio.js?v=dab4";
 import { playCallerClip } from "/js/caller-clips.js?v=dab4";
 
 export const FALSE_CALL_DEFAULTS = { pauseOn: true, pauseMs: 2000, cooldownMs: 20000, houseBot: true, eyesDownResume: true, maxFalseCallsPerGame: 4 };
@@ -240,8 +240,11 @@ export function handleFalseCallBeat(m, opts = {}) {
     const reveal = m.revealName === true && !!m.name;
     showBanner("false", reveal ? "🙈 FALSE CALL! — " + name : "🙈 FALSE CALL!", line, m.paused === false ? 2600 : Math.max(700, pauseMs + 100));
     if (sound) {
-      if (!playSlot("bogus")) playReaction(reaction);
-      else logIt({ kind: "reaction", name: "slot:bogus" });
+      // Gavin-approved fairground lap in two parts (26 Dec 2026): Part 1 comic buzzer now, Part 2 pub crowd boo ~0.65 s later.
+      // Replaces the old shuffled synth crowd reaction so they don't clash; a custom "bogus" voice slot still plays on top.
+      falseCallTwoParts(0.65);
+      if (playSlot("bogus")) logIt({ kind: "reaction", name: "slot:bogus" });
+      else logIt({ kind: "reaction", name: "lap:buzzer+boo", replaced: reaction });
     }
     window.__bingoFalseCallLast = { name, line, reaction };
   } else if (m.beat === "false_call_resume") {

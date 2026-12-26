@@ -10,6 +10,7 @@ import { STAGES, BANTER } from "/shared/bingo.js";
 import { bindInviteButton } from "/js/inviteShare.js";
 import { handleFalseCallBeat, mountFalseCallDials, loadFalseCallCfg } from "/js/false-call.js?v=dab4";
 import { getProfile } from "/js/aoaProfile.js";
+import { celebrateWin, stopWinLights, mountWinLightsToggle } from "/js/winLights.js?v=dab7";
 
 const $ = id => document.getElementById(id);
 const drum = new Drum($("drum"));
@@ -82,10 +83,13 @@ function renderPlayers(players) {
   const el = $("players"); el.innerHTML = "";
   if (!players.length) { el.textContent = "Waiting for players to scan in…"; return; }
   // OLL-347: with 18–30 in the hall, show the hall count + every real player + the House Players closest to winning.
-  const house = players.filter(p => p.isHouse);
+  // Real human players pinned FIRST (26 Dec 2026, JS47): anyone who isn't a House Player / pub bot / bot leads the strip.
+  const isBotP = p => !!(p.isHouse || p.isPub || p.isBot || p.bot);
+  players = [...players.filter(p => !isBotP(p)), ...players.filter(p => isBotP(p))];
+  const house = players.filter(p => isBotP(p));
   let shown = players;
   if (house.length) {
-    const humans = players.filter(p => !p.isHouse);
+    const humans = players.filter(p => !isBotP(p));
     const near = house.filter(p => !p.waiting).sort((a, b) => (a.togo ?? 99) - (b.togo ?? 99)).slice(0, 6);
     const head = document.createElement("span"); head.className = "badge hallCount"; head.dataset.testid = "hall-count";
     head.textContent = "👥 " + players.length + " in hall · " + humans.length + " real player" + (humans.length === 1 ? "" : "s") + " + " + house.length + " House Players";
@@ -100,7 +104,7 @@ function renderPlayers(players) {
   const chips = [];
   for (const p of shown) {
     const a = avatarById(p.avatar), b = document.createElement("span");
-    b.className = "badge" + (p.online ? "" : " off"); b.innerHTML = '<img alt="" src="' + (p.avatarSrc || a.img) + '"><span></span>';
+    b.className = "badge" + (p.online ? "" : " off"); b.dataset.kind = isBotP(p) ? "bot" : "human"; b.innerHTML = '<img alt="" src="' + (p.avatarSrc || a.img) + '"><span></span>';
     b.lastChild.textContent = p.name + " ×" + (p.count || 1) + (p.waiting ? " 😠 next game" : ""); if (p.waiting) b.classList.add("waitingNext"); b.title = (p.count || 1) + " ticket" + (p.count === 1 ? "" : "s"); el.appendChild(b);
     chips.push(b);
   }
@@ -120,7 +124,14 @@ function fitPlayerChips(el, chips, total) {
   el.appendChild(more);
   let visible = chips.length;
   const fits = () => el.getBoundingClientRect().bottom <= limit && [...el.children].every(c => c.hidden || c.getBoundingClientRect().bottom <= limit);
-  while (visible > 0 && !fits()) { visible--; chips[visible].hidden = true; more.textContent = "+" + (total - visible) + " more"; }
+  // Hide bot badges from the end first, so real players are never tucked behind "+N more" while a bot is still showing.
+  while (visible > 0 && !fits()) {
+    let idx = -1;
+    for (let i = visible - 1; i >= 0; i--) if (chips[i].dataset.kind !== "human") { idx = i; break; }
+    if (idx < 0) idx = visible - 1;
+    chips[idx].hidden = true; const [gone] = chips.splice(idx, 1); chips.push(gone); visible--;
+    more.textContent = "+" + (total - visible) + " more";
+  }
   if (visible === chips.length) more.remove();
 }
 window.addEventListener("resize", () => { if (fitQueued || !lastPlayersForFit) return; fitQueued = true; requestAnimationFrame(() => { fitQueued = false; renderPlayers(lastPlayersForFit); }); });
@@ -141,7 +152,10 @@ function handle(m) {
   if (m.t === "state" && window.__aoaPaintPot) window.__aoaPaintPot(m);
   if (m.t === "hosted") { code = m.code; sessionStorage.setItem("bingo90.room", code); paintQR(); send({ t: "falsecallcfg", cfg: loadFalseCallCfg() }); }
   else if (m.t === "state") {
-    const first = !state; state = m;
+    const first = !state;
+    // Between rounds / New Game opens (gameId changes after a finished or running game): seaside calliope + 3 bell dings.
+    if (state && m.gameId != null && state.gameId != null && m.gameId !== state.gameId) { stopWinLights(); A.betweenRoundsBell(); }
+    state = m;
     updateIntervalQr(m);
     renderStages(m.stage, m.status); renderPlayers(m.players); paintBoard($("board"), m.called); renderOneToGo(m);
     document.querySelectorAll("#maxPick .mx").forEach(b => b.classList.toggle("sel", +b.dataset.m === (m.maxTickets || 6)));
@@ -167,7 +181,7 @@ function handle(m) {
   else if (m.t === "checking" || m.t === "bogus") { /* legacy beats retired: false calls use the snappy falsecall flow (JS47) */ }
   else if (m.t === "freshstart") { toast("📲 " + m.name + " joined — fresh game, everyone gets new tickets!", 3200); }
   else if (m.t === "win") {
-    A.fanfare(m.stage); if (m.stage >= 3) { aoa.playCashDrawer(); aoa.playCoinTrough(12); } else aoa.playCoinClink(3);
+    A.winSound(m.stage); celebrateWin(m.stage, 7000); if (m.stage >= 3) { aoa.playCashDrawer(); aoa.playCoinTrough(12); } else aoa.playCoinClink(3);
     if (m.stage >= 2) aoa.playCoinCascade(m.stage >= 3); else aoa.playCoinClink(3);
     { const winText = m.line + " " + m.name + " wins " + m.stageName + "!" + (m.stage === 1 ? " " + BANTER.line2 : m.stage === 2 ? " " + BANTER.full : "");
       // OLL-355: spoken winner announcement + pub crowd cheer/clap burst (bigger on Full House).
@@ -201,6 +215,7 @@ bindInviteButton($("inviteFriend"), "Seaside 90-Ball Bingo", () => (code ? locat
 
 addFairgroundControl(document.querySelector(".aoaFairSlot"));
 mountBingoVolumePill($("bingoVolSlot"), { showMusic: true });
+mountWinLightsToggle($("drawer"), { before: $("drawer").querySelector("h3") });
 CV.mountCallerToggle($("bingoVolSlot").parentElement); // OLL-355 caller voice ON/OFF pill in the TV top bar
 
 // OLL-334: 1-tap 📱 QR — pops the same clean centred join card open/closed at any time (e.g. a late mate walks in).
@@ -249,12 +264,15 @@ CV.mountCallerToggle($("bingoVolSlot").parentElement); // OLL-355 caller voice O
   const qrImg = document.querySelector(".qrCard img"); if (qrImg) qrImg.style.maxHeight = "24vmin";
   // House Player avatar strip: the hall list can be squeezed out under the QR + pot, so show the bots here.
   const botStrip = m => {
-    const hs = (m.players || []).filter(p => p.isHouse);
-    if (!hs.length) return "";
-    const shown = hs.slice(0, 12);
+    // Real human players pinned FIRST on the visible hall strip (26 Dec 2026, JS47), then House Players / pub bots.
+    const isBotP = p => !!(p.isHouse || p.isPub || p.isBot || p.bot);
+    const all = m.players || [];
+    const humans = all.filter(p => !isBotP(p)), hs = all.filter(p => isBotP(p));
+    if (!all.length) return "";
+    const shown = [...humans, ...hs].slice(0, Math.max(12, humans.length));
     return '<div data-testid="house-bot-strip" style="display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin-top:5px">' +
-      shown.map(p => '<span title="' + String(p.name).replace(/"/g, "") + '" style="display:inline-flex;flex-direction:column;align-items:center;width:44px"><img alt="" src="' + (p.avatarSrc || "/avatars/house/" + p.avatar + ".svg") + '" style="width:34px;height:34px;border-radius:50%;background:#fff;border:2px solid #ffd23f"><span style="font-size:9px;max-width:44px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + String(p.name).replace(/</g, "") + "</span></span>").join("") +
-      (hs.length > shown.length ? '<span style="align-self:center;font-size:12px;color:#ffd23f">+' + (hs.length - shown.length) + "</span>" : "") + "</div>";
+      shown.map(p => '<span data-kind="' + (isBotP(p) ? "bot" : "human") + '" title="' + String(p.name).replace(/"/g, "") + '" style="display:inline-flex;flex-direction:column;align-items:center;width:44px"><img alt="" src="' + (p.avatarSrc || (isBotP(p) ? "/avatars/house/" + p.avatar + ".svg" : avatarById(p.avatar).img)) + '" style="width:34px;height:34px;border-radius:50%;background:#fff;border:2px solid #ffd23f"><span style="font-size:9px;max-width:44px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + String(p.name).replace(/</g, "") + "</span></span>").join("") +
+      (all.length > shown.length ? '<span data-testid="house-bot-more" style="align-self:center;font-size:12px;color:#ffd23f">+' + (all.length - shown.length) + "</span>" : "") + "</div>";
   };
   const paintPot = m => {
     if (m.pot == null) return;

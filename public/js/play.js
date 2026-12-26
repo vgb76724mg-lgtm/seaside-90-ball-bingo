@@ -14,6 +14,7 @@ import { setupOptionsMenu, paintCounts } from "/js/options.js?v=dab2";
 import { paintAutoLook } from "/js/autoDabLook.js";
 import { winnerCelebration, creditWinOnce, getProfile, ownerBits } from "/js/aoaWalletUI.js";
 import { handleFalseCallBeat, quietFalseCallToast, mountFalseCallDials, loadFalseCallCfg, nextBanter } from "/js/false-call.js?v=dab4";
+import { celebrateWin, stopWinLights, mountWinLightsToggle } from "/js/winLights.js?v=dab7";
 
 const $ = id => document.getElementById(id);
 { const rq = (new URLSearchParams(location.search).get("room") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
@@ -46,7 +47,10 @@ const tv = new TicketView($("tickets"), { onDab: () => { A.dab(); aoa.playBright
 tv.onUndab = () => A.erase();
 const save = () => localStorage.setItem("bingo90.solo", JSON.stringify(me));
 
+let soloRounds = 0;
 function newGame() {
+  stopWinLights();
+  if (soloRounds++ > 0 && live.on === false) A.betweenRoundsBell(); // offline solo: next round opens
   clearTimeout(timer); offlineClearFC(); offlineFC.count = 0; offlineFC.last = 0; draw = makeDraw(); called = []; stage = 1; status = "waiting";
   tv.stage = 1; tv.clearDabs(); tv.setTickets(generateTickets(me.count)); tv.setCalled([]);
   drum.setCalled([]); setBall(null); paint(); CV.stopCaller(); CV.showLine($("callTxt"), "Pick your tickets, then press Eyes Down!");
@@ -208,10 +212,11 @@ $("claim").onclick = () => {
   const res = verifyClaim(tv.tickets, called, stage);
   if (!res.ok) { offlineFalseCall(); paint(); return; }
   if (offlineFC.active) { offlineClearFC(); handleFalseCallBeat({ beat: "cancel" }); }
-  A.fanfare(stage); aoa.playTillKaChing(stage >= 3 ? 6 : stage >= 2 ? 5 : 4); const won = stage;
+  A.winSound(stage); const won = stage; aoa.playTillKaChing(stage >= 3 ? 6 : stage >= 2 ? 5 : 4);
   // Solo win: one centered card only (no duplicate top banner). JS47
   tv.flashWin(res.ticketIndex ?? 0, won);
   winOverlay({ title: won === 3 ? "FULL HOUSE!" : "BINGO! " + STAGES[won], sub: avatarById(me.avatar).name + " wins " + STAGES[won] + "! 🎉 (fun points only)", avatarImg: avatarById(me.avatar).img });
+  celebrateWin(won, 6000);
   CV.showLine($("callTxt"), BANTER["win" + won]); CV.callWin(BANTER["win" + won], won);
   if (won === 3) { status = "over"; clearTimeout(timer); tv.setEnded(true); window.__bingoFeedback?.onGameEnd?.(); } else { stage++; tv.stage = stage; tv.refresh(); schedule(5000); }
   paint();
@@ -235,6 +240,7 @@ bindInviteButton(document.getElementById("inviteFriend"), "Seaside 90-Ball Bingo
 
 addFairgroundControl(document.querySelector(".aoaFairSlot"));
 mountBingoVolumePill($("bingoVolSlot"), { showMusic: true });
+{ const om = document.querySelector("#optsMenu .optsCard"); mountWinLightsToggle(om || document.querySelector(".psettings"), { before: om ? om.querySelector(".optsClose") : null }); }
 CV.mountCallerToggle(document.querySelector(".pcaller")); // OLL-355 caller voice ON/OFF pill, tucked in the caller banner
 
 const HALL_HOST = "header.ptop";
@@ -275,7 +281,7 @@ function onHostMsg(m) {
   if (live.on === null) { live.on = true; clearTimeout(timer); }
   if (m.gameId !== live.gameId) {
     const first = live.gameId === null; live.gameId = m.gameId; live.lastN = null;
-    if (!first) { tv.clearDabs(); setBall(null); }
+    if (!first) { tv.clearDabs(); setBall(null); stopWinLights(); A.betweenRoundsBell(); } // next round opens
   }
   if (m.status === "over" && status !== "over") window.__bingoFeedback?.onGameEnd?.(); // OLL-349
   called = m.called.slice(); stage = m.stage; status = m.status; caller = m.caller || caller;
@@ -301,13 +307,13 @@ function onMeMsg(m) {
   else if (m.t === "count_result") { if (!m.ok) toast(m.msg, 2800); }
   else if (m.t === "claim_result" && !m.ok) {
     if (m.falseCall) return; // hall-wide FALSE CALL banner + crowd lap covers it
-    if (m.quiet) { quietFalseCallToast(toast, m.msg); return; }
-    A.buzz(); toast(m.msg === BANTER.bogus ? "Not yet — false call! 🙈 " + m.msg : m.msg, 3000);
+    if (m.quiet) { A.playFalseCallPart1(); quietFalseCallToast(toast, m.msg); return; } // quick invalid claim: Part 1 buzzer only
+    A.falseCallTwoParts(); toast(m.msg === BANTER.bogus ? "Not yet — false call! 🙈 " + m.msg : m.msg, 3000);
   }
   else if (m.t === "falsecall") { handleFalseCallBeat(m, { eyesDownSound: true }); }
   else if (m.t === "win") {
     const won = m.stage;
-    A.fanfare(won); aoa.playTillKaChing(won >= 3 ? 6 : won >= 2 ? 5 : 4);
+    A.winSound(won); celebrateWin(won, 6500); aoa.playTillKaChing(won >= 3 ? 6 : won >= 2 ? 5 : 4);
     const winnersS = Array.isArray(m.winners) && m.winners.length ? m.winners : [{ pid: m.pid, prize: m.prize }];
     const iWonS = winnersS.some(w => w.pid === live.pid);
     if (m.pid === live.pid || iWonS) tv.flashWin(m.ticketIndex ?? 0, won);

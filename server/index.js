@@ -97,7 +97,7 @@ export function createBingoServer() {
   ].join("\r\n");
   app.get("/arcades-on-acid.vcf", (_req, res) => {
     res.setHeader("Content-Type", "text/vcard; charset=utf-8");
-    res.setHeader("Content-Disposition", 'attachment; filename="Arcades-on-Acid.vcf"');
+    res.setHeader("Content-Disposition", 'inline; filename="Arcades-on-Acid.vcf"');
     res.setHeader("Cache-Control", "public, max-age=3600");
     res.send(AOA_VCARD);
   });
