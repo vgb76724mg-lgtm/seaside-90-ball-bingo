@@ -160,3 +160,20 @@ body.play .pcaller .callerToggle{margin-left:0}
   .callerVolSlot .aoa-vol-btn{width:36px;height:36px;min-width:36px;min-height:36px;font-size:17px}
   body.play .callerToggle{min-height:36px}
 }
+
+/* Chunky square bottom function pills (26 Dec 2026, JS47): on short/narrow phone viewports (incl. the X in-app browser,
+   whose bars shrink the viewport height to <=760px and so triggered the OLL-348 slim dock), keep Auto-Dab, Undo Dab and
+   BINGO! CLAIM at the full-size chunky look seen on tall phones: original fonts/padding, labels wrap onto two lines,
+   ~115px tall solid arcade buttons. Eyes Down keeps its own full-width row above them, as on tall phones. */
+@media (max-width:430px), (max-height:760px){
+  body.phone .dock, body.play .dock{gap:10px;padding:10px 10px calc(10px + env(safe-area-inset-bottom));border-top-width:3px}
+  body.phone .dock .btn, body.play .dock .btn{height:auto;min-height:96px;padding:.6em .5em;border-radius:16px;line-height:normal;box-shadow:0 5px 0 #0006;white-space:normal}
+  body.phone .dock .auto, body.play .dock .auto{flex:1 1 0;min-width:0;font-size:21px;padding:.6em .4em}
+  body.phone .dock .undo, body.play .dock .undo{flex:.8 1 0;min-width:0;font-size:19px;line-height:1.05;border-width:3px;padding:.35em .4em}
+  body.phone .dock .claim, body.play .dock .claim{flex:1.5 1 0;min-width:0;font-size:30px;padding:.55em .3em}
+  body.play .dock .dockCall{flex:1 0 100%;min-height:54px;height:auto;font-size:26px;padding:.35em .6em}
+  body.phone{padding-bottom:calc(140px + env(safe-area-inset-bottom))}
+  body.play{padding-bottom:calc(140px + env(safe-area-inset-bottom))}
+  body.play:has(.dockCall:not([hidden])){padding-bottom:calc(210px + env(safe-area-inset-bottom))}
+  .ticket-wrap{scroll-margin-bottom:140px}
+}
