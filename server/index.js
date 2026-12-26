@@ -89,15 +89,14 @@ export function createBingoServer() {
     "N:;Arcades on Acid — Bingo;;;",
     "FN:Arcades on Acid — Bingo",
     "ORG:Arcades on Acid",
-    "item1.URL:https://arcades-on-acid-hub.onrender.com/?game=bingo",
-    "item1.X-ABLabel:Seaside Bingo",
+    "URL:https://arcades-on-acid-hub.onrender.com/?game=bingo",
     "NOTE:Seaside Bingo & free pub arcade games — tap the link to pick your game! (JS47)",
     "END:VCARD",
     ""
   ].join("\r\n");
   app.get("/arcades-on-acid.vcf", (_req, res) => {
     res.setHeader("Content-Type", "text/vcard; charset=utf-8");
-    res.setHeader("Content-Disposition", 'inline; filename="Arcades-on-Acid.vcf"');
+    res.setHeader("Content-Disposition", 'inline; filename="arcades-on-acid.vcf"');
     res.setHeader("Cache-Control", "public, max-age=3600");
     res.send(AOA_VCARD);
   });

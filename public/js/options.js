@@ -1,45 +1,9 @@
-  // Save to Contacts via the native share sheet (iOS in-app browsers show a blank page for .vcf links).
+  // Save to Contacts: go straight to the inline vCard so iOS Safari opens the native Create New Contact card (no Share Sheet) (JS47).
   (function () {
     var VCF = "/arcades-on-acid.vcf";
-    var blobPromise = null;
-    var readyBlob = null; // set once fetched, so the tap can share without awaiting
-    function getBlob() {
-      if (!blobPromise) {
-        blobPromise = fetch(VCF).then(function (res) {
-          if (!res.ok) throw new Error("vcf " + res.status);
-          return res.blob();
-        }).then(function (b) { readyBlob = b; return b;
-        }).catch(function (err) { blobPromise = null; throw err; });
-      }
-      return blobPromise;
-    }
-    function canShareFiles() {
-      try {
-        if (!navigator.share || !navigator.canShare || typeof File !== "function") return false;
-        return navigator.canShare({ files: [new File([""], "Arcades-on-Acid.vcf", { type: "text/vcard" })] });
-      } catch (e) { return false; }
-    }
-    // Warm the card early so navigator.share() can run inside the tap's user gesture on iOS.
-    if (canShareFiles()) { try { getBlob().catch(function () {}); } catch (e) {} }
-    window.__aoaSaveContact = async function (e) {
+    window.__aoaSaveContact = function (e) {
       if (e && (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || (typeof e.button === "number" && e.button !== 0))) return;
       if (e) e.preventDefault();
-      if (canShareFiles()) {
-        try {
-          var blob = readyBlob || await getBlob();
-          var file = new File([blob], "Arcades-on-Acid.vcf", { type: "text/vcard" });
-          if (navigator.canShare({ files: [file] })) {
-            await navigator.share({
-              files: [file],
-              title: "Arcades on Acid",
-              text: "Save Arcades on Acid to your contacts"
-            });
-            return;
-          }
-        } catch (err) {
-          if (err && err.name === "AbortError") return; // user dismissed share sheet cleanly
-        }
-      }
       window.location.href = VCF;
     };
   })();
