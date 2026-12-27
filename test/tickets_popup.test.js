@@ -17,8 +17,8 @@ test("TICKETS! shout delay is 3500ms and the old 7600ms wait is gone", async () 
 
 test("/play schedules the TICKETS! shout + picker at 3500ms and clears it when a new game starts", () => {
   const s = rd("js/play.js");
-  assert.match(s, /import \{ mountTicketsPopup, TICKETS_DELAY_MS \} from "\/js\/ticketsPopup\.js/);
-  assert.match(s, /playTicketsCall\(\);\s*ticketsPopup\.show\(\);\s*\}, TICKETS_DELAY_MS\)/);
+  assert.match(s, /import \{ mountTicketsPopup, TICKETS_DELAY_MS, ticketsDelayMs \} from "\/js\/ticketsPopup\.js/);
+  assert.match(s, /playTicketsCall\(\);\s*ticketsPopup\.show\(\);\s*\}, ticketsDelayMs\(\)\)/);
   assert.match(s, /if \(status !== "over" \|\| n\.hidden\) return;/);
   assert.match(s, /if \(!over\) \{ nudgeWasShown = false; clearTicketsMoment\(\); \}/);
   assert.match(s, /function clearTicketsMoment\(\) \{ clearTimeout\(ticketsTimer\); ticketsTimer = null; ticketsPopup\.hide\(\); \}/);
@@ -28,7 +28,7 @@ test("/play schedules the TICKETS! shout + picker at 3500ms and clears it when a
 test("/ticket wires the TICKETS! shout + picker at 3500ms, cleared on a new game", () => {
   const s = rd("js/ticket.js");
   assert.match(s, /import \{ playTicketsCall \} from "\/js\/caller-clips\.js/);
-  assert.match(s, /playTicketTicketsCall\(\);\s*ticketsPopup\.show\(\);\s*\}, TICKETS_DELAY_MS\)/);
+  assert.match(s, /playTicketTicketsCall\(\);\s*ticketsPopup\.show\(\);\s*\}, ticketsDelayMs\(\)\)/);
   assert.match(s, /if \(!over\) \{ nudgeWasShown = false; clearTicketsMoment\(\); \}/);
   assert.match(s, /onPick: c => requestCount\(c\)/);
   assert.match(s, /A\.settings\.muted \|\| A\.settings\.callerOn === false/);

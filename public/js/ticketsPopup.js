@@ -1,6 +1,10 @@
 // Between-games "TICKETS!" drop-down 1–6 ticket picker for /play and /ticket phones (26 Dec 2026, JS47).
 // Fixed overlay near the top of the phone: no layout shift, sits under Settings (75) and the Welcome Card (9000).
 export const TICKETS_DELAY_MS = 3500;   // right as the Full House siren tails off
+/** Full House big celebration (27 Dec 2026): don't drop the TICKETS! picker / shout on top of the celebration. */
+export function ticketsDelayMs() {
+  try { const h = window.BingoTurns && window.BingoTurns.holdMs ? window.BingoTurns.holdMs() : 0; return h > 0 ? Math.max(TICKETS_DELAY_MS, h + 500) : TICKETS_DELAY_MS; } catch { return TICKETS_DELAY_MS; }
+}
 export const TICKETS_POPUP_MS = 9500;   // auto-dismiss if untouched
 
 export function mountTicketsPopup({ getCount, getMax = () => 6, onPick }) {

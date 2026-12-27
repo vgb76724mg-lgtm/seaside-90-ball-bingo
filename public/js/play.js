@@ -1,21 +1,21 @@
-import { playTicketsCall } from "/js/caller-clips.js?v=dab4";
-import { mountTicketsPopup, TICKETS_DELAY_MS } from "/js/ticketsPopup.js?v=tk2";
+import { playTicketsCall } from "/js/caller-clips.js?v=dab8";
+import { mountTicketsPopup, TICKETS_DELAY_MS, ticketsDelayMs } from "/js/ticketsPopup.js?v=tk3";
 import "/js/freePill.js"; // OLL-345: FREE PLAY pill auto-hides after 30 min of play
-import { aoa, addFairgroundControl, mountBingoVolumePill } from "/js/aoaBingo.js?v=dab4";
+import { aoa, addFairgroundControl, mountBingoVolumePill } from "/js/aoaBingo.js?v=dab8";
 import { Drum, ballColour } from "/js/drum.js";
 import { buildBoard, paintBoard } from "/js/board.js";
 import { TicketView } from "/js/ticket-view.js?v=dab2";
-import * as A from "/js/audio.js?v=dab4";
-import * as CV from "/js/caller-voice.js?v=dab4"; // OLL-355 British caller voice + crowd call-and-response (synth only)
+import * as A from "/js/audio.js?v=dab8";
+import * as CV from "/js/caller-voice.js?v=dab8"; // OLL-355 British caller voice + crowd call-and-response (synth only)
 import { winOverlay, toast, hintOnce, winnerBanner } from "/js/fx.js";
 import { AVATARS, avatarById } from "/shared/avatars.js";
 import { bindInviteButton } from "/js/inviteShare.js?v=sh2";
 import { makeDraw, generateTickets, verifyClaim, CALLS, BANTER, STAGES } from "/shared/bingo.js";
 import { setupOptionsMenu, paintCounts } from "/js/options.js?v=vcf2";
 import { paintAutoLook } from "/js/autoDabLook.js";
-import { winnerCelebration, creditWinOnce, getProfile, ownerBits } from "/js/aoaWalletUI.js";
-import { handleFalseCallBeat, quietFalseCallToast, mountFalseCallDials, loadFalseCallCfg, nextBanter } from "/js/false-call.js?v=dab4";
-import { celebrateWin, stopWinLights, mountWinLightsToggle } from "/js/winLights.js?v=dab7";
+import { winnerCelebration, creditWinOnce, getProfile, ownerBits } from "/js/aoaWalletUI.js?v=fh1";
+import { handleFalseCallBeat, quietFalseCallToast, mountFalseCallDials, loadFalseCallCfg, nextBanter } from "/js/false-call.js?v=dab8";
+import { celebrateWin, stopWinLights, mountWinLightsToggle } from "/js/winLights.js?v=dab8";
 
 const $ = id => document.getElementById(id);
 { const rq = (new URLSearchParams(location.search).get("room") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
@@ -177,7 +177,7 @@ function syncBetweenNudge() {
       n.scrollIntoView({ behavior: "smooth", block: "center" });
       playTicketsCall();
       ticketsPopup.show();
-    }, TICKETS_DELAY_MS);
+    }, ticketsDelayMs());
   }
   if (!over) { nudgeWasShown = false; clearTicketsMoment(); }
   else if (ticketsPopup.visible) ticketsPopup.paint();
@@ -221,10 +221,11 @@ $("claim").onclick = () => {
   const res = verifyClaim(tv.tickets, called, stage);
   if (!res.ok) { offlineFalseCall(); paint(); return; }
   if (offlineFC.active) { offlineClearFC(); handleFalseCallBeat({ beat: "cancel" }); }
-  A.winSound(stage); const won = stage; window.BingoAoa?.win(won); aoa.playTillKaChing(stage >= 3 ? 6 : stage >= 2 ? 5 : 4);
+  window.BingoTurns?.winStage?.(stage); A.winSound(stage); const won = stage; window.BingoAoa?.win(won); aoa.playTillKaChing(stage >= 3 ? 6 : stage >= 2 ? 5 : 4);
   // Solo win: one centered card only (no duplicate top banner). JS47
   tv.flashWin(res.ticketIndex ?? 0, won);
-  winOverlay({ title: won === 3 ? "FULL HOUSE!" : "BINGO! " + STAGES[won], sub: avatarById(me.avatar).name + " wins " + STAGES[won] + "! 🎉 (fun points only)", avatarImg: avatarById(me.avatar).img });
+  { let fhMs = 5500; if (won === 3) { try { const h = window.BingoTurns?.holdMs?.() || 0; if (h > fhMs) fhMs = h; } catch {} } // Full House: card stays for the big celebration
+  winOverlay({ title: won === 3 ? "FULL HOUSE!" : "BINGO! " + STAGES[won], sub: avatarById(me.avatar).name + " wins " + STAGES[won] + "! 🎉 (fun points only)", avatarImg: avatarById(me.avatar).img, ms: fhMs }); }
   celebrateWin(won, 6000);
   CV.showLine($("callTxt"), BANTER["win" + won]); CV.callWin(BANTER["win" + won], won);
   if (won === 3) { status = "over"; clearTimeout(timer); tv.setEnded(true); window.__bingoFeedback?.onGameEnd?.(); } else { stage++; tv.stage = stage; tv.refresh(); schedule(5000); }
@@ -323,7 +324,7 @@ function onMeMsg(m) {
   else if (m.t === "falsecall") { handleFalseCallBeat(m, { eyesDownSound: true }); }
   else if (m.t === "win") {
     const won = m.stage;
-    A.winSound(won); window.BingoAoa?.win(won); celebrateWin(won, 6500); aoa.playTillKaChing(won >= 3 ? 6 : won >= 2 ? 5 : 4);
+    window.BingoTurns?.winStage?.(won); A.winSound(won); window.BingoAoa?.win(won); celebrateWin(won, 6500); aoa.playTillKaChing(won >= 3 ? 6 : won >= 2 ? 5 : 4);
     const winnersS = Array.isArray(m.winners) && m.winners.length ? m.winners : [{ pid: m.pid, prize: m.prize }];
     const iWonS = winnersS.some(w => w.pid === live.pid);
     if (m.pid === live.pid || iWonS) tv.flashWin(m.ticketIndex ?? 0, won);

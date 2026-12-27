@@ -3,7 +3,7 @@
 // iOS Safari / X WKWebView safe: plays MP3s via an unlocked Web Audio AudioContext (fetch + decodeAudioData +
 // AudioBufferSourceNode) with a single reused unlocked <audio> element as fallback — never creates a fresh
 // new Audio(url) inside an async WebSocket callback.
-import { settings, voiceSlots } from "/js/audio.js?v=dab4";
+import { settings, voiceSlots } from "/js/audio.js?v=dab8";
 
 const BASE = "/sfx/caller/";
 export const CALLER_CLIPS = {

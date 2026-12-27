@@ -172,7 +172,7 @@ test("caller-clips reuses a single <audio> element instead of creating new Audio
   assert.equal(env.audioCreated.length, afterUnlock, "subsequent clip plays reuse the same unlocked <audio> element");
 });
 
-test("all audio/caller modules share unified ?v=dab4 cache-buster and wire Start/Eyes Down directly", () => {
+test("all audio/caller modules share unified ?v=dab8 cache-buster and wire Start/Eyes Down directly", () => {
   const filesToCheck = [
     "public/play.html",
     "public/ticket.html",
@@ -190,7 +190,7 @@ test("all audio/caller modules share unified ?v=dab4 cache-buster and wire Start
     for (const mod of ["audio.js", "caller-voice.js", "caller-clips.js", "false-call.js", "aoaBingo.js"]) {
       const matches = [...src.matchAll(new RegExp("/js/" + mod.replace(".", "\\.") + "\\?v=([a-z0-9]+)", "g"))];
       for (const m of matches) {
-        assert.equal(m[1], "dab4", rel + " imports " + mod + " with unified ?v=dab4 (got ?v=" + m[1] + ")");
+        assert.equal(m[1], "dab8", rel + " imports " + mod + " with unified ?v=dab8 (got ?v=" + m[1] + ")");
       }
     }
   }

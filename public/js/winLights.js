@@ -89,10 +89,26 @@ export function celebrateWin(stage = 1, ms = 7000) {
   watch = new MutationObserver(() => {
     const ov = document.querySelector(".win-overlay");
     if (ov) { seen = true; rafId = requestAnimationFrame(placeSirens); }
-    else if (seen) stopWinLights();
+    else if (seen) {
+      const keep = layer && layer._keepUntil ? layer._keepUntil - Date.now() : 0;
+      if (keep > 0) { clearTimeout(stopTimer); stopTimer = setTimeout(stopWinLights, keep); }
+      else stopWinLights();
+    }
   });
   watch.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
-  stopTimer = setTimeout(stopWinLights, ms);
+  // Full House big celebration (Gavin, 27 Dec 2026): keep the flashing bulbs + sirens going for the whole celebration
+  // (owner dial "hold", default 16 s), even after the winner card has gone.
+  let hold = ms;
+  if (stage >= 3) {
+    try { const h = window.BingoTurns && window.BingoTurns.holdMs ? window.BingoTurns.holdMs() : 0; if (h > 0) hold = Math.max(ms, h); } catch {}
+    layer.dataset.holdMs = String(hold);
+  }
+  const startedAt = Date.now();
+  stopTimer = setTimeout(stopWinLights, hold);
+  if (stage >= 3 && hold > ms) {
+    // re-arm: the overlay watcher below may ask to stop early; keep going until the hold ends
+    layer._keepUntil = startedAt + hold;
+  }
   return layer;
 }
 

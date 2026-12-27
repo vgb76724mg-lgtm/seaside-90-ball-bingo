@@ -336,7 +336,10 @@ export function createAoaAudio(opts = {}) {
   }
   function syncBed() {
     const gameplay = typeof document !== "undefined" && document.body && document.body.dataset.bingoPhase === "play";
-    const should = wanted && state.fairOn && !hidden && unlocked && !gameplay; // no background bed during active Bingo play
+    // Bingo background-music layer switch (localStorage "bingo90.bgMusicMode", default off): off = never, intervals = not during play, on = always.
+    let bgMode = "off"; try { const v = localStorage.getItem("bingo90.bgMusicMode"); if (v === "intervals" || v === "on") bgMode = v; } catch { /* */ }
+    const bgAllowed = bgMode === "on" || (bgMode === "intervals" && !gameplay);
+    const should = wanted && state.fairOn && !hidden && unlocked && bgAllowed; // no background bed while Bingo music is off
     if (!should) { stopBed(); return; }
     const c = ac(); if (!c || bed) return;
     if (c.state !== "running") { c.resume().then(() => syncBed()).catch(() => {}); return; }
@@ -361,6 +364,8 @@ export function createAoaAudio(opts = {}) {
     window.addEventListener("pagehide", () => { hidden = true; stopBed(); stopGlass(); });
     window.addEventListener("bingo90:fairresync", () => { try { syncBed(); } catch { /* */ } });
     window.addEventListener("bingo90:phase", () => { try { syncBed(); } catch { /* */ } });
+    window.addEventListener("bingo90:bgmusic", () => { try { syncBed(); } catch { /* */ } });
+    window.addEventListener("storage", (e) => { if (!e.key || e.key === "bingo90.bgMusicMode") { try { syncBed(); } catch { /* */ } } });
     window.addEventListener("pageshow", () => { hidden = document.hidden; syncBed(); scheduleGlass(); });
     if (!window.AOA_VOICE_LAPS) {
       window.AOA_VOICE_LAPS = {

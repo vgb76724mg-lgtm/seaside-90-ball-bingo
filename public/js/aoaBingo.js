@@ -1,6 +1,6 @@
 // Arcades on Acid token / coin / subtle fairground kit, blended with Seaside 90-Ball Bingo audio settings.
-import { createAoaAudio, mountFairgroundButton, mountVolumePill } from "/js/aoaFairground.js?v=spk1";
-import { settings, saveSettings, startMusic, stopMusic, musicPlaying, subscribeAudio, unlock } from "/js/audio.js?v=dab4";
+import { createAoaAudio, mountFairgroundButton, mountVolumePill } from "/js/aoaFairground.js?v=spk2";
+import { settings, saveSettings, startMusic, stopMusic, musicPlaying, subscribeAudio, unlock } from "/js/audio.js?v=dab8";
 
 export const aoa = createAoaAudio({
   storageKey: "bingo90.fairground.v1",
@@ -10,6 +10,16 @@ export const aoa = createAoaAudio({
   getMasterVolume: () => (settings.muted ? 0 : (typeof settings.master === "number" ? settings.master : 0.85)),
 });
 aoa.attach();
+// Coordination layer: win coin / till sounds go through the caller coordination layer too (dabs, token drops and UI clinks stay instant).
+for (const name of ["playTillKaChing", "playCashDrawer", "playCoinTrough", "playCoinCascade"]) {
+  const orig = typeof aoa[name] === "function" ? aoa[name].bind(aoa) : null;
+  if (!orig) continue;
+  aoa[name] = (...args) => {
+    const T = window.BingoTurns;
+    if (!T || typeof T.synthLap !== "function") return orig(...args);
+    return T.synthLap(() => orig(...args), 2200, { important: true, label: "fair:" + name });
+  };
+}
 export function addFairgroundControl(host, slider = true) { return mountFairgroundButton(aoa, host, { slider }); }
 export function mountBingoVolumePill(host, { showMusic = true } = {}) {
   const pill = mountVolumePill(host, {

@@ -94,28 +94,50 @@
     }
     var a = getAudio(name);
     if (!a) return false;
-    try { a.pause(); a.currentTime = 0; } catch (e) {}
     var g = clamp(opts.gain == null ? 0.30 : opts.gain, 0.22, 0.40);
-    a.volume = Math.max(0, Math.min(1, g * lv));
-    a._lvl = lv; a._g = g;
-    var dur = (isFinite(a.duration) && a.duration > 0) ? a.duration : 2.5;
-    lastStart = t;
-    busyUntil = t + dur * 1000 + 150;
     if (opts.category) catLast[opts.category] = t;
-    safePlay(a, function () { note({ name: name, played: false, reason: "blocked" }); busyUntil = now(); });
-    note({ name: name, played: true, volume: a.volume });
+    var begin = function () {
+      try { a.pause(); a.currentTime = 0; } catch (e) {}
+      a.volume = Math.max(0, Math.min(1, g * lv));
+      a._lvl = lv; a._g = g;
+      var dur = (isFinite(a.duration) && a.duration > 0) ? a.duration : 2.5;
+      lastStart = now();
+      busyUntil = lastStart + dur * 1000 + 150;
+      safePlay(a, function () { note({ name: name, played: false, reason: "blocked" }); busyUntil = now(); });
+      note({ name: name, played: true, volume: a.volume });
+    };
+    var T = window.BingoTurns;
+    if (T && typeof T.mediaLap === "function") {
+      // Coordination layer: minor snippets only play when the caller is quiet; win snippets wait until the caller finishes.
+      var important = name === "bellWin" || name === "jackpot" || name === "football" || name === "tennis" || name === "airhorn";
+      var turn = T.mediaLap(a, begin, { important: important, label: "snippet:" + name });
+      if (turn === "skipped") return "skipped";
+    } else begin();
     return true;
   }
 
   /** Designed pair (e.g. jackpot + crowd cheer): second starts right after the first ends, never overlapping. */
   function playPair(first, second, opts) {
     opts = opts || {};
-    if (!play(first, opts)) return false;
+    var firstTurn = play(first, opts);
+    if (!firstTurn) return false;
+    // First of the pair was skipped (e.g. an extra line-win bell): don't let the safety timer fire the second ~25 s later.
+    if (firstTurn === "skipped") return false;
     var a = pool[first];
     var dur = (a && isFinite(a.duration) && a.duration > 0) ? a.duration : 4.5;
-    setTimeout(function () {
+    // Follow the FIRST sound's real end (it may be waiting for the caller), so the pair never overlaps or gets lost.
+    var fired = false;
+    var fireSecond = function () {
+      if (fired) return; fired = true;
+      if (a) a.removeEventListener("ended", fireSecond);
       play(second, { gain: opts.gain2 == null ? opts.gain : opts.gain2, force: true });
-    }, Math.round(dur * 1000) + 80);
+    };
+    if (a && window.BingoTurns) {
+      a.addEventListener("ended", fireSecond);
+      setTimeout(fireSecond, Math.round(dur * 1000) + 25000); // safety only
+    } else {
+      setTimeout(fireSecond, Math.round(dur * 1000) + 80);
+    }
     return true;
   }
 
@@ -202,7 +224,15 @@
       try { var p = a.play(); if (p && p.then) p.then(function () { bed.pendingGesture = false; fadeTo(a, bedTarget(), 1200); }, function () {}); else { bed.pendingGesture = false; fadeTo(a, bedTarget(), 1200); } } catch (e) {}
     }
   }
+  // Bingo background-music layer switch (localStorage "bingo90.bgMusicMode", default off).
+  function bingoBedAllowed() {
+    var m = "off"; try { var v = localStorage.getItem("bingo90.bgMusicMode"); if (v === "intervals" || v === "on") m = v; } catch (e) {}
+    if (m === "on") return true;
+    if (m === "intervals") return !(document.body && document.body.dataset.bingoPhase === "play");
+    return false;
+  }
   function bedStart(opts) {
+    if (!bingoBedAllowed()) { if (bed.want) bedStop(); return; }
     opts = opts || {};
     bed.gain = clamp(opts.gain == null ? 0.18 : opts.gain, 0.16, 0.20);
     if (bed.want) { bedSync(); return; }
@@ -218,6 +248,7 @@
   }
   /** Keep bed volume in step with the host game's mute / volume slider. */
   function bedSync() {
+    if (bed.want && !bingoBedAllowed()) { bedStop(); return; }
     var a = bed.cur; if (!a || !bed.want) return;
     var tgt = bedTarget();
     if (!bedFading && Math.abs(a.volume - tgt) > 0.0004 && !a.paused) { try { a.volume = tgt; } catch (e) {} }

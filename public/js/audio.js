@@ -17,6 +17,24 @@ function aoaMusicCurve(v) {
 }
 function effMaster() { return settings.muted ? 0 : Math.max(0, Math.min(1, typeof settings.master === "number" ? settings.master : 0.85)); }
 let gameplayQuiet = false; // music only in lobby / between-games intervals (Gavin, 27 Dec 2026)
+// ---- Bingo background-music layer switch (Gavin, 27 Dec 2026: remove the Bingo music loop) ----
+// One central setting, kept apart from the caller voice and SFX: localStorage "bingo90.bgMusicMode"
+//   "off" (default) = no background music at all | "intervals" = lobby + between games only | "on" = always.
+// Owner dial behind the existing Owner PIN (4444). Music assets and code stay in place for later changes.
+export const BG_MUSIC_KEY = "bingo90.bgMusicMode";
+export const BG_MUSIC_MODES = ["off", "intervals", "on"];
+export function bgMusicMode() {
+  try { const v = localStorage.getItem(BG_MUSIC_KEY); if (BG_MUSIC_MODES.includes(v)) return v; } catch {}
+  return "off";
+}
+export function setBgMusicMode(mode) {
+  if (!BG_MUSIC_MODES.includes(mode)) return bgMusicMode();
+  try { localStorage.setItem(BG_MUSIC_KEY, mode); } catch {}
+  try { window.dispatchEvent(new CustomEvent("bingo90:bgmusic", { detail: mode })); } catch {}
+  return mode;
+}
+function bgInGameplay() { return typeof document !== "undefined" && !!document.body && document.body.dataset.bingoPhase === "play"; }
+export function bgMusicAllowed() { const m = bgMusicMode(); return m === "on" || (m === "intervals" && !bgInGameplay()); }
 export function setGameplayQuiet(on) {
   on = !!on; if (on === gameplayQuiet) return; gameplayQuiet = on;
   if (musicGain && ctx) { try { musicGain.gain.setTargetAtTime(targetMusicGain(), ctx.currentTime, on ? 0.18 : 0.6); } catch {} }
@@ -75,8 +93,16 @@ export function gong() { if (!sv()) return; [98, 147, 196.5, 262].forEach((f, i)
 export function dab() { if (!sv()) return; tone(220, 0.12, { type: "square", vol: 0.08 * sv() }); tone(110, 0.18, { type: "sine", vol: 0.25 * sv() }); }
 export function erase() { if (!sv()) return; tone(520, 0.09, { type: "sine", vol: 0.16 * sv() }); tone(760, 0.12, { type: "sine", vol: 0.12 * sv(), when: 0.06 }); }
 export function tick() { if (!sv()) return; tone(1800, 0.04, { type: "square", vol: 0.04 * sv() }); }
-export function buzz() { if (!sv()) return; tone(122, 0.18, { type: "sine", vol: 0.22 * sv() }); tone(88, 0.22, { type: "triangle", vol: 0.14 * sv(), when: 0.16 }); }
-export function fanfare(stage = 1) {
+let synthBypass = false; // coordination layer replays the synth sound itself once it is this lap's turn
+function turnSynth(play, ms, opts) {
+  const T = typeof window !== "undefined" && window.BingoTurns;
+  if (synthBypass || !T || typeof T.synthLap !== "function") return play();
+  T.synthLap(() => { synthBypass = true; try { play(); } finally { synthBypass = false; } }, ms, opts);
+}
+export function buzz() { if (!sv()) return; turnSynth(buzzNow, 500, { label: "synth:buzz" }); }
+function buzzNow() { if (!sv()) return; tone(122, 0.18, { type: "sine", vol: 0.22 * sv() }); tone(88, 0.22, { type: "triangle", vol: 0.14 * sv(), when: 0.16 }); }
+export function fanfare(stage = 1) { if (!sv()) return; turnSynth(() => fanfareNow(stage), stage >= 3 ? 2000 : 1300, { important: true, label: stage >= 3 ? "synth:fanfare3" : "synth:fanfare" }); }
+function fanfareNow(stage = 1) {
   if (!sv()) return;
   const notes = [523.3, 659.3, 784, 1046.5, 784, 1046.5];
   notes.forEach((f, i) => { tone(f, 0.35, { type: "square", vol: 0.09 * sv(), when: i * 0.14 }); tone(f / 2, 0.35, { type: "triangle", vol: 0.12 * sv(), when: i * 0.14 }); });
@@ -92,6 +118,11 @@ const SHARED_BED = { sharedBed: true };
 export function useSharedBed(on) { sharedBed = !!on; }
 export function startMusic() {
   unlock();
+  if (!bgMusicAllowed()) { // background music switched off (or gameplay while "intervals"): never start the synth waltz or the shared bed flag
+    if (musicTimer && musicTimer !== SHARED_BED) clearInterval(musicTimer);
+    if (musicTimer) { musicTimer = null; audioListeners.forEach((fn) => { try { fn(); } catch {} }); }
+    return;
+  }
   if (sharedBed) {
     if (musicTimer) return;
     musicTimer = SHARED_BED;
@@ -111,7 +142,20 @@ export function startMusic() {
   }, beat * 1000);
 }
 export function stopMusic() { if (musicTimer && musicTimer !== SHARED_BED) clearInterval(musicTimer); musicTimer = null; audioListeners.forEach((fn) => { try { fn(); } catch {} }); }
-export const musicPlaying = () => !!musicTimer;
+export const musicPlaying = () => !!musicTimer && bgMusicAllowed();
+function bgMusicResync() {
+  if (!bgMusicAllowed() && musicTimer) {
+    if (musicTimer !== SHARED_BED) clearInterval(musicTimer);
+    musicTimer = null;
+    audioListeners.forEach((fn) => { try { fn(); } catch {} });
+  }
+  if (musicGain && ctx) { try { musicGain.gain.setTargetAtTime(bgMusicAllowed() ? targetMusicGain() : 0, ctx.currentTime, 0.1); } catch {} }
+}
+if (typeof window !== "undefined") {
+  window.addEventListener("bingo90:bgmusic", bgMusicResync);
+  window.addEventListener("bingo90:phase", bgMusicResync);
+  window.addEventListener("storage", (e) => { if (!e.key || e.key === BG_MUSIC_KEY) bgMusicResync(); });
+}
 
 // ---- Hollow plastic bingo balls (100% original procedural WebAudio): balls rattling in the cage
 // ("taka-taka-clack-clack") then the drawn ball pops into the chute ("POP!"). Each hit is a short
@@ -229,7 +273,28 @@ export function preloadFairgroundLaps() { if (!ctx) return; for (const k of Obje
 // Each lap "channel" keeps its own current source so Part 2 can follow Part 1 without cutting it off,
 // while a repeat of the same lap (or a new win) replaces the previous one instead of stacking.
 const lapLive = {};
+const LAP_IMPORTANT = new Set(["win", "line"]); // win laps are kept when the waiting list is full
 function startLap(name, buf, { when = 0, gain = 1, stage } = {}) {
+  const T = window.BingoTurns;
+  if (!T || typeof T.bufferLap !== "function") return startLapNow(name, buf, { when, gain, stage });
+  // Coordination layer: minor laps only play when the caller is quiet; win laps wait until the caller finishes the win announcement.
+  const delay = Math.max(0, when) * 1000;
+  const go = () => T.bufferLap(ctx, (offset, onEnded) => {
+    const prev = lapLive[name];
+    if (prev && offset === 0) { try { prev.stop(0); } catch {} }
+    const src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = buf;
+    g.gain.value = Math.min(1, sv()) * gain;
+    src.connect(g); g.connect(ctx.destination);
+    lapLive[name] = src;
+    src.onended = () => { if (lapLive[name] === src) delete lapLive[name]; onEnded(); };
+    src.start(0, offset);
+    lapNote({ lap: name, played: true, stage, when: 0, offset, ctxState: ctx.state });
+    return { src, durationSec: buf.duration };
+  }, { important: LAP_IMPORTANT.has(name), label: "lap:" + name });
+  if (delay > 0) setTimeout(go, delay); else go();
+}
+function startLapNow(name, buf, { when = 0, gain = 1, stage } = {}) {
   const prev = lapLive[name];
   if (prev) { try { prev.stop(0); } catch {} }
   const src = ctx.createBufferSource(), g = ctx.createGain();

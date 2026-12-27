@@ -179,6 +179,7 @@ export function winnerCelebration(m, { mine = false, ms = 6000, avatarFallback }
   el.querySelector(".win-sub").textContent = (mine ? "Well done " : "") + winners.map(w => w.name).join(" & ") + (mine ? "!" : " wins " + stageName + "!") + " 🎉";
   el.addEventListener("click", () => el.remove());
   document.body.appendChild(el);
+  if (m.stage === 3) { try { const h = window.BingoTurns && window.BingoTurns.holdMs ? window.BingoTurns.holdMs() : 0; if (h > ms) ms = h; } catch {} } // Full House: card stays for the big celebration
   setTimeout(() => el.remove(), ms);
   // Single winner card only (25 Dec 2026, JS47): the old top pink/yellow banner is never shown alongside it.
   const b = document.getElementById("winnerBanner");

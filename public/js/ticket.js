@@ -1,19 +1,19 @@
-import { aoa, addFairgroundControl, mountBingoVolumePill } from "/js/aoaBingo.js?v=dab4";
+import { aoa, addFairgroundControl, mountBingoVolumePill } from "/js/aoaBingo.js?v=dab8";
 import { TicketView } from "/js/ticket-view.js?v=dab2";
 import { ballColour } from "/js/drum.js";
-import * as A from "/js/audio.js?v=dab4";
+import * as A from "/js/audio.js?v=dab8";
 import { winOverlay, toast, hintOnce, winnerBanner } from "/js/fx.js";
 import { AVATARS, avatarById } from "/shared/avatars.js";
 import { paintAutoLook } from "/js/autoDabLook.js";
 import { STAGES, BANTER } from "/shared/bingo.js";
-import { handleFalseCallBeat, quietFalseCallToast } from "/js/false-call.js?v=dab4";
+import { handleFalseCallBeat, quietFalseCallToast } from "/js/false-call.js?v=dab8";
 import { setupOptionsMenu, paintCounts } from "/js/options.js?v=vcf2";
-import { celebrateWin, stopWinLights, mountWinLightsToggle } from "/js/winLights.js?v=dab7";
+import { celebrateWin, stopWinLights, mountWinLightsToggle } from "/js/winLights.js?v=dab8";
 import { bindInviteButton } from "/js/inviteShare.js?v=sh2";
-import { playTicketsCall } from "/js/caller-clips.js?v=dab4";
-import { mountTicketsPopup, TICKETS_DELAY_MS } from "/js/ticketsPopup.js?v=tk2";
+import { playTicketsCall } from "/js/caller-clips.js?v=dab8";
+import { mountTicketsPopup, TICKETS_DELAY_MS, ticketsDelayMs } from "/js/ticketsPopup.js?v=tk3";
 import { saveProfile } from "/js/aoaProfile.js";
-import { mountJoinWallet, mountGameWallet, paintGameWallet, winnerCelebration, creditWinOnce, getProfile, ownerBits, isReservedOwnerName, RESERVED_NAME_MSG } from "/js/aoaWalletUI.js";
+import { mountJoinWallet, mountGameWallet, paintGameWallet, winnerCelebration, creditWinOnce, getProfile, ownerBits, isReservedOwnerName, RESERVED_NAME_MSG } from "/js/aoaWalletUI.js?v=fh1";
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -101,7 +101,7 @@ function syncBetweenNudge() {
       n.scrollIntoView({ behavior: "smooth", block: "center" });
       playTicketTicketsCall();
       ticketsPopup.show();
-    }, TICKETS_DELAY_MS);
+    }, ticketsDelayMs());
   }
   if (!over) { nudgeWasShown = false; clearTicketsMoment(); }
   else if (ticketsPopup.visible) ticketsPopup.paint();
@@ -233,7 +233,7 @@ function handle(m) {
   else if (m.t === "falsecall") { handleFalseCallBeat(m, { eyesDownSound: false }); } // phones hear the crowd lap; the TV calls "Eyes down!"
   else if (m.t === "freshstart") { toast("📲 " + m.name + " joined — fresh game, new tickets for everyone!", 3200); }
   else if (m.t === "win") {
-    A.winSound(m.stage); window.BingoAoa?.win(m.stage); celebrateWin(m.stage, 6500); aoa.playTillKaChing(m.stage >= 3 ? 6 : m.stage >= 2 ? 5 : 4);
+    window.BingoTurns?.winStage?.(m.stage); A.winSound(m.stage); window.BingoAoa?.win(m.stage); celebrateWin(m.stage, 6500); aoa.playTillKaChing(m.stage >= 3 ? 6 : m.stage >= 2 ? 5 : 4);
     const mine = m.pid === pid;
     const winners = Array.isArray(m.winners) && m.winners.length ? m.winners : [{ pid: m.pid, prize: m.prize }];
     const iWon = winners.some(w => w.pid === pid);

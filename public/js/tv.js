@@ -1,17 +1,17 @@
-import { aoa, addFairgroundControl, mountBingoVolumePill } from "/js/aoaBingo.js?v=dab4";
+import { aoa, addFairgroundControl, mountBingoVolumePill } from "/js/aoaBingo.js?v=dab8";
 import { Drum, ballColour } from "/js/drum.js";
 import { buildBoard, paintBoard } from "/js/board.js";
-import * as A from "/js/audio.js?v=dab4";
-import * as CV from "/js/caller-voice.js?v=dab4"; // OLL-355 British caller voice + crowd call-and-response (synth only)
+import * as A from "/js/audio.js?v=dab8";
+import * as CV from "/js/caller-voice.js?v=dab8"; // OLL-355 British caller voice + crowd call-and-response (synth only)
 import { winOverlay, toast, hintOnce, winnerBanner } from "/js/fx.js";
 import { AVATARS, avatarById } from "/shared/avatars.js";
-import { winnerCelebration } from "/js/aoaWalletUI.js";
+import { winnerCelebration } from "/js/aoaWalletUI.js?v=fh1";
 import { STAGES, BANTER } from "/shared/bingo.js";
 import { bindInviteButton } from "/js/inviteShare.js";
-import { handleFalseCallBeat, mountFalseCallDials, loadFalseCallCfg } from "/js/false-call.js?v=dab4";
+import { handleFalseCallBeat, mountFalseCallDials, loadFalseCallCfg } from "/js/false-call.js?v=dab8";
 import { getProfile } from "/js/aoaProfile.js";
-import { celebrateWin, stopWinLights, mountWinLightsToggle } from "/js/winLights.js?v=dab7";
-import { playTicketsCall } from "/js/caller-clips.js?v=dab4";
+import { celebrateWin, stopWinLights, mountWinLightsToggle } from "/js/winLights.js?v=dab8";
+import { playTicketsCall } from "/js/caller-clips.js?v=dab8";
 
 const $ = id => document.getElementById(id);
 const drum = new Drum($("drum"));
@@ -198,7 +198,7 @@ function handle(m) {
   else if (m.t === "checking" || m.t === "bogus") { /* legacy beats retired: false calls use the snappy falsecall flow (JS47) */ }
   else if (m.t === "freshstart") { toast("📲 " + m.name + " joined — fresh game, everyone gets new tickets!", 3200); }
   else if (m.t === "win") {
-    A.winSound(m.stage); window.BingoAoa?.win(m.stage); celebrateWin(m.stage, 7000); if (m.stage >= 3) { aoa.playCashDrawer(); aoa.playCoinTrough(12); } else aoa.playCoinClink(3);
+    window.BingoTurns?.winStage?.(m.stage); A.winSound(m.stage); window.BingoAoa?.win(m.stage); celebrateWin(m.stage, 7000); if (m.stage >= 3) { aoa.playCashDrawer(); aoa.playCoinTrough(12); } else aoa.playCoinClink(3);
     if (m.stage >= 2) aoa.playCoinCascade(m.stage >= 3); else aoa.playCoinClink(3);
     { const winText = m.line + " " + m.name + " wins " + m.stageName + "!" + (m.stage === 1 ? " " + BANTER.line2 : m.stage === 2 ? " " + BANTER.full : "");
       // OLL-355: spoken winner announcement + pub crowd cheer/clap burst (bigger on Full House).
@@ -221,7 +221,7 @@ const pick = $("callerPick");
 for (const a of AVATARS) { const b = document.createElement("button"); b.className = "avatar-pick"; b.dataset.id = a.id; b.innerHTML = '<img alt="" src="' + a.img + '"><span>' + a.name + "</span>"; b.onclick = () => send({ t: "caller", caller: a.id }); pick.appendChild(b); }
 A.loadVoiceSlots().then(s => { $("slots").value = JSON.stringify(s, null, 1); });
 $("saveSlots").onclick = () => { try { A.setVoiceSlots(JSON.parse($("slots").value || "{}")); toast("Voice slots saved ✔"); } catch { toast("That isn't valid JSON — check the commas and quotes"); } };
-$("openHall").onclick = () => { A.unlock(); CV.unlockCaller(); A.startMusic(); $("musicToggle").textContent = "Music: on"; $("opener").remove(); talk("Welcome to the seaside bingo hall! Scan the QR code to grab your ticket.", "welcome"); hintOnce("tvcaller", "Tip: tap the caller to swap who's calling"); };
+$("openHall").onclick = () => { A.unlock(); CV.unlockCaller(); A.startMusic(); $("musicToggle").textContent = "Music: " + (A.musicPlaying() ? "on" : "off"); $("opener").remove(); talk("Welcome to the seaside bingo hall! Scan the QR code to grab your ticket.", "welcome"); hintOnce("tvcaller", "Tip: tap the caller to swap who's calling"); };
 window.__bingoTV = { get state() { return state; }, get code() { return code; }, joinUrl };
 // Owner dials for the false-call moment, inside Host Settings behind the Owner PIN (persisted locally, synced to the room).
 const fcDials = mountFalseCallDials($("drawer"), { sendCfg: cfg => send({ t: "falsecallcfg", cfg }), isOwner: () => { try { return !!getProfile().owner; } catch { return false; } }, getServerCfg: () => state && state.falseCall });
