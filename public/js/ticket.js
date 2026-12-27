@@ -208,6 +208,9 @@ function handle(m) {
   } else if (m.t === "state") {
     if (m.gameId != null && m.gameId !== gameId) { if (gameId != null) { tv.clearDabs(); stopWinLights(); } gameId = m.gameId; }
     if (m.status === "over" && state && state.status !== "over") window.__bingoFeedback?.onGameEnd?.(); // OLL-349
+    { const active = m.status === "playing" || (m.status === "waiting" && (m.called || []).length > 0);
+      const ph = active ? "play" : "interval";
+      if (document.body.dataset.bingoPhase !== ph) { document.body.dataset.bingoPhase = ph; try { window.dispatchEvent(new CustomEvent("bingo90:phase", { detail: ph })); } catch {} } }
     state = m; if (Number.isFinite(m.highlightDelayMs)) { try { localStorage.setItem("bingo90.highlightDelayMs", String(m.highlightDelayMs)); } catch {} tv.setHighlightDelay(m.highlightDelayMs); try { window.dispatchEvent(new CustomEvent("bingo90:highlightDelay", { detail: m.highlightDelayMs })); } catch {} } tv.stage = m.stage; tv.setCalled(m.called, { ended: m.status === "over" }); if (m.speed) tv.setCallInterval(({ slow: 8500, medium: 6300, brisk: 4500, manual: 0 })[m.speed] ?? (Number(m.speed) || 0)); renderStages(m.stage, m.status);
     if (default2Pending) applyDefault2(null);
     paintHall(m);

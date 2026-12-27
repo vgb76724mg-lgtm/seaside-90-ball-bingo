@@ -252,8 +252,8 @@ export class TicketView {
   pinStrip() {
     const strip = this.el.previousElementSibling && this.el.previousElementSibling.classList.contains("prevCalls") ? this.el.previousElementSibling : document.querySelector(".prevCalls");
     if (!strip) return;
-    const bar = document.querySelector("#gameScreen .bar");
-    const top = bar && bar.offsetParent !== null && getComputedStyle(bar).position === "sticky" ? Math.round(bar.getBoundingClientRect().height) : 0;
+    const bar = document.querySelector("#gameScreen .bar") || document.querySelector("body.play header.ptop"); // solo /play sticky header (27 Dec 2026)
+    const top = bar && bar.offsetParent !== null && getComputedStyle(bar).position === "sticky" ? Math.round(bar.getBoundingClientRect().bottom) + 3 : 0;
     strip.style.top = top + "px";
   }
   /** Height available for tickets between the top of #tickets and the fixed dock (minus anything below #tickets). */

@@ -57,6 +57,10 @@ function newGame() {
   drum.setCalled([]); setBall(null); paint(); CV.stopCaller(); CV.showLine($("callTxt"), "Pick your tickets, then press Eyes Down!");
 }
 function paint() {
+  // Music only in the lobby / between games (Gavin, 27 Dec 2026): active gameplay = Eyes Down until Full House.
+  { const active = status === "playing" || (status === "waiting" && called && called.length > 0);
+    const ph = active ? "play" : "interval";
+    if (document.body.dataset.bingoPhase !== ph) { document.body.dataset.bingoPhase = ph; try { window.dispatchEvent(new CustomEvent("bingo90:phase", { detail: ph })); } catch {} } }
   paintBoard($("board"), called);
   const el = $("stages"); el.innerHTML = "";
   [1, 2, 3].forEach((s, i) => { if (i) { const a = document.createElement("span"); a.className = "arrow"; a.textContent = "→"; el.appendChild(a); } const d = document.createElement("span"); d.className = "stage" + (s < stage || status === "over" ? " done" : s === stage ? " now" : ""); d.textContent = STAGES[s]; el.appendChild(d); });

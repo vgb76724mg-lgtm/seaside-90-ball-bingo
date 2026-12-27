@@ -16,7 +16,12 @@ function aoaMusicCurve(v) {
   return t * t;
 }
 function effMaster() { return settings.muted ? 0 : Math.max(0, Math.min(1, typeof settings.master === "number" ? settings.master : 0.85)); }
-function targetMusicGain() { return settings.music * aoaMusicCurve(effMaster()) * 0.28 * duckFactor; }
+let gameplayQuiet = false; // music only in lobby / between-games intervals (Gavin, 27 Dec 2026)
+export function setGameplayQuiet(on) {
+  on = !!on; if (on === gameplayQuiet) return; gameplayQuiet = on;
+  if (musicGain && ctx) { try { musicGain.gain.setTargetAtTime(targetMusicGain(), ctx.currentTime, on ? 0.18 : 0.6); } catch {} }
+}
+function targetMusicGain() { return gameplayQuiet ? 0 : settings.music * aoaMusicCurve(effMaster()) * 0.28 * duckFactor; }
 export const musicDucked = () => duckFactor < 1;
 export function duckMusic(on) {
   duckFactor = on ? 0.3 : 1;

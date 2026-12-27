@@ -36,8 +36,9 @@ function syncBed() {
   try { S.bedMusic(musicMix()); } catch {}
   try { S.bedSync(); } catch {}
 }
+const inGameplay = () => document.body && document.body.dataset.bingoPhase === "play";
 function startBed() {
-  if (!S || !wantBed || bedOn || userMusicOff) return;
+  if (!S || !wantBed || bedOn || userMusicOff || inGameplay()) return;
   bedOn = true;
   try { S.bedStart({ gain: 0.17 }); } catch {}
   syncBed();
@@ -140,3 +141,22 @@ if (typeof MutationObserver !== "undefined") {
   const boot = () => { if (document.body) mo.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden", "class"] }); scanOneToGo(); };
   if (document.body) boot(); else document.addEventListener("DOMContentLoaded", boot);
 }
+
+// ---- Music only on the Hub / in lobby + between-games intervals (Gavin, 27 Dec 2026) ----
+// Active gameplay (Eyes Down until Full House): fade the rotating tune bed out and pause it.
+// Back in the lobby / interval: fade it back in, unless the player switched Music off.
+async function loadAudio() { try { return await import("/js/audio.js?v=dab4"); } catch { return null; } }
+function applyPhase() {
+  const playing = inGameplay();
+  loadAudio().then((A) => { try { A && A.setGameplayQuiet && A.setGameplayQuiet(playing); } catch {} });
+  try { window.dispatchEvent(new CustomEvent("bingo90:fairresync")); } catch {}
+  if (!wantBed) return;
+  if (playing) {
+    if (bedOn) { bedOn = false; try { S && S.bedStop(); } catch {} }
+  } else if (gestured && !userMusicOff && (!isTv || musicPlaying())) {
+    startBed();
+  }
+  document.body.dataset.bingoMusic = playing ? "silent-gameplay" : (bedOn ? "interval" : "interval-off");
+}
+window.addEventListener("bingo90:phase", applyPhase);
+if (document.body) applyPhase(); else document.addEventListener("DOMContentLoaded", applyPhase);

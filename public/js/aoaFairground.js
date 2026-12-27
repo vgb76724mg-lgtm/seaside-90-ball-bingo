@@ -335,7 +335,8 @@ export function createAoaAudio(opts = {}) {
     listeners.forEach((l) => l());
   }
   function syncBed() {
-    const should = wanted && state.fairOn && !hidden && unlocked;
+    const gameplay = typeof document !== "undefined" && document.body && document.body.dataset.bingoPhase === "play";
+    const should = wanted && state.fairOn && !hidden && unlocked && !gameplay; // no background bed during active Bingo play
     if (!should) { stopBed(); return; }
     const c = ac(); if (!c || bed) return;
     if (c.state !== "running") { c.resume().then(() => syncBed()).catch(() => {}); return; }
@@ -358,6 +359,8 @@ export function createAoaAudio(opts = {}) {
     window.addEventListener("keydown", onFirst);
     document.addEventListener("visibilitychange", () => { hidden = document.hidden; syncBed(); scheduleGlass(); });
     window.addEventListener("pagehide", () => { hidden = true; stopBed(); stopGlass(); });
+    window.addEventListener("bingo90:fairresync", () => { try { syncBed(); } catch { /* */ } });
+    window.addEventListener("bingo90:phase", () => { try { syncBed(); } catch { /* */ } });
     window.addEventListener("pageshow", () => { hidden = document.hidden; syncBed(); scheduleGlass(); });
     if (!window.AOA_VOICE_LAPS) {
       window.AOA_VOICE_LAPS = {

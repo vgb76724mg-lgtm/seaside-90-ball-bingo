@@ -169,6 +169,9 @@ function handle(m) {
     // Between rounds / New Game opens (gameId changes after a finished or running game): seaside calliope + 3 bell dings.
     if (state && m.gameId != null && state.gameId != null && m.gameId !== state.gameId) { stopWinLights(); A.betweenRoundsBell(); }
     state = m;
+    { const active = m.status === "playing" || (m.status === "waiting" && (m.called || []).length > 0);
+      const ph = active ? "play" : "interval";
+      if (document.body.dataset.bingoPhase !== ph) { document.body.dataset.bingoPhase = ph; try { window.dispatchEvent(new CustomEvent("bingo90:phase", { detail: ph })); } catch {} } }
     updateIntervalQr(m);
     updateTicketsShout(m);
     renderStages(m.stage, m.status); renderPlayers(m.players); paintBoard($("board"), m.called); renderOneToGo(m);
