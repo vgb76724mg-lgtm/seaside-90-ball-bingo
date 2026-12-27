@@ -21,9 +21,9 @@
     hubUrl: "https://arcades-on-acid-hub.onrender.com/",
     inAppPattern: "Twitter for iPhone|Twitter for iPad|TwitterAndroid|\\bTwitter\\b|Instagram|FBAN|FBAV|FB_IAB|Messenger|Line\\/|Snapchat|MicroMessenger|GSA\\/|LinkedInApp|Pinterest|TikTok|BytedanceWebview|musical_ly|Reddit|WhatsApp|Telegram",
     detectBareIOSWebView: true,  // catches X & other iOS WKWebViews that omit app name AND "Safari/"
-    directShareFirst: true,      // try synchronous 1-tap Share Sheet with .vcf first; fall back to bottom panel
+    directShareFirst: false,     // 27 Dec 2026: Save to Contacts never opens the Share Sheet (that belongs to Send / Txt a friend)
     showOpenInSafari: true,      // iPhone in-app panel: offer x-safari-https:// link
-    showShareCard: true,         // panel: offer Share contact card button when Web Share exists
+    showShareCard: false,        // panel: no Share contact card button (Share Sheet is for Send / Txt a friend only)
     showCopyLink: true,          // panel: offer Copy Hub link fallback button
     panelPosition: "bottom",     // "bottom" (keeps header & top row clear) or "top"
     fallbackVcard: [
