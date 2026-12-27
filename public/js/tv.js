@@ -1,17 +1,17 @@
-import { aoa, addFairgroundControl, mountBingoVolumePill } from "/js/aoaBingo.js?v=dab8";
+import { aoa, addFairgroundControl, mountBingoVolumePill } from "/js/aoaBingo.js?v=nmw1";
 import { Drum, ballColour } from "/js/drum.js";
 import { buildBoard, paintBoard } from "/js/board.js";
-import * as A from "/js/audio.js?v=dab8";
-import * as CV from "/js/caller-voice.js?v=dab8"; // OLL-355 British caller voice + crowd call-and-response (synth only)
+import * as A from "/js/audio.js?v=nmw1";
+import * as CV from "/js/caller-voice.js?v=nmw1"; // OLL-355 British caller voice + crowd call-and-response (synth only)
 import { winOverlay, toast, hintOnce, winnerBanner } from "/js/fx.js";
 import { AVATARS, avatarById } from "/shared/avatars.js";
 import { winnerCelebration } from "/js/aoaWalletUI.js?v=fh1";
 import { STAGES, BANTER } from "/shared/bingo.js";
 import { bindInviteButton } from "/js/inviteShare.js";
-import { handleFalseCallBeat, mountFalseCallDials, loadFalseCallCfg } from "/js/false-call.js?v=dab8";
+import { handleFalseCallBeat, mountFalseCallDials, loadFalseCallCfg } from "/js/false-call.js?v=nmw1";
 import { getProfile } from "/js/aoaProfile.js";
 import { celebrateWin, stopWinLights, mountWinLightsToggle } from "/js/winLights.js?v=dab8";
-import { playTicketsCall } from "/js/caller-clips.js?v=dab8";
+import { playTicketsCall } from "/js/caller-clips.js?v=nmw1";
 
 const $ = id => document.getElementById(id);
 const drum = new Drum($("drum"));

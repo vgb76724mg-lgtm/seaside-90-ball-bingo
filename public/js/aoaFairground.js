@@ -337,8 +337,7 @@ export function createAoaAudio(opts = {}) {
   function syncBed() {
     const gameplay = typeof document !== "undefined" && document.body && document.body.dataset.bingoPhase === "play";
     // Bingo background-music layer switch (localStorage "bingo90.bgMusicMode", default off): off = never, intervals = not during play, on = always.
-    let bgMode = "off"; try { const v = localStorage.getItem("bingo90.bgMusicMode"); if (v === "intervals" || v === "on") bgMode = v; } catch { /* */ }
-    const bgAllowed = bgMode === "on" || (bgMode === "intervals" && !gameplay);
+    const bgAllowed = false; // Bingo has no music at all; older saved "on" / "intervals" ignored (Gavin, 27 Dec 2026)
     const should = wanted && state.fairOn && !hidden && unlocked && bgAllowed; // no background bed while Bingo music is off
     if (!should) { stopBed(); return; }
     const c = ac(); if (!c || bed) return;

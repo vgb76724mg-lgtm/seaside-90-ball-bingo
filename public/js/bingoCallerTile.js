@@ -71,8 +71,8 @@
   function loadVoice() {
     if (window.__bingoCallerVoice && audio) return Promise.resolve();
     if (!cvReady) cvReady = Promise.all([
-      import("/js/audio.js?v=dab8"),
-      window.__bingoCallerVoice ? null : import("/js/caller-voice.js?v=dab8")
+      import("/js/audio.js?v=nmw1"),
+      window.__bingoCallerVoice ? null : import("/js/caller-voice.js?v=nmw1")
     ]).then(([a]) => { audio = a; }).catch(() => {});
     return cvReady;
   }

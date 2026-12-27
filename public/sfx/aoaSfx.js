@@ -22,6 +22,7 @@
     slideDown: "whistle_slide_down.mp3",
     tennis: "crowd_tennis_clap.mp3",
     football: "crowd_football_cheer.mp3",
+    buzzer: "false_call_buzzer.mp3", // existing original comic buzzer, used in the Full House big celebration (27 Dec 2026)
     retro: "loop_retro_arcade_16s.mp3",
     perpBmx: "perp_80s_bmx_synthfunk.mp3",
     perpHouseFunk: "perp_french_house_funk.mp3",
@@ -30,7 +31,7 @@
     perp1221: "perp_1221_v2.mp3"
   };
   var BEDS = ["perpBmx", "perp1221", "perpTwilightSynth", "perpHouseFunk", "perpNoirBell", "retro"];
-  var STINGERS = ["bell", "bellWin", "jackpot", "airhorn", "clown", "wah", "refWhistle", "slideUp", "slideDown", "tennis", "football"];
+  var STINGERS = ["bell", "bellWin", "jackpot", "airhorn", "clown", "wah", "refWhistle", "slideUp", "slideDown", "tennis", "football", "buzzer"];
   var GAP_MS = 3500;
   var levelFn = function () { return 1; };
   var gestured = false, busyUntil = 0, lastStart = -1e9;
@@ -109,8 +110,8 @@
     var T = window.BingoTurns;
     if (T && typeof T.mediaLap === "function") {
       // Coordination layer: minor snippets only play when the caller is quiet; win snippets wait until the caller finishes.
-      var important = name === "bellWin" || name === "jackpot" || name === "football" || name === "tennis" || name === "airhorn";
-      var turn = T.mediaLap(a, begin, { important: important, label: "snippet:" + name });
+      var important = name === "bellWin" || name === "jackpot" || name === "football" || name === "tennis" || name === "airhorn" || ((name === "buzzer" || name === "bell" || name === "clown") && opts.important === true);
+      var turn = T.mediaLap(a, begin, { important: important, label: (opts.lineWin ? "snippet:linewin:" : "snippet:") + name });
       if (turn === "skipped") return "skipped";
     } else begin();
     return true;
@@ -226,10 +227,7 @@
   }
   // Bingo background-music layer switch (localStorage "bingo90.bgMusicMode", default off).
   function bingoBedAllowed() {
-    var m = "off"; try { var v = localStorage.getItem("bingo90.bgMusicMode"); if (v === "intervals" || v === "on") m = v; } catch (e) {}
-    if (m === "on") return true;
-    if (m === "intervals") return !(document.body && document.body.dataset.bingoPhase === "play");
-    return false;
+    return false; // Bingo has no music at all; older saved "on" / "intervals" ignored (Gavin, 27 Dec 2026)
   }
   function bedStart(opts) {
     if (!bingoBedAllowed()) { if (bed.want) bedStop(); return; }

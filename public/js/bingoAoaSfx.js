@@ -4,8 +4,8 @@
 // beside the TV doesn't play a second, out-of-sync tune.
 // The bed follows Bingo's mute, master volume, Music slider and Music on/off switch, and ducks
 // smoothly while the British caller voice (speech, voice slots or recorded caller clips) is talking.
-import "/js/bingoAudioTurns.js?v=turn5"; // caller / sound-lap turn-taking layer (sets window.BingoTurns)
-import { settings, subscribeAudio, musicPlaying, musicDucked, useSharedBed, startMusic, bgMusicMode, setBgMusicMode, bgMusicAllowed } from "/js/audio.js?v=dab8";
+import "/js/bingoAudioTurns.js?v=nmw1"; // caller / sound-lap turn-taking layer (sets window.BingoTurns)
+import { settings, subscribeAudio, musicPlaying, musicDucked, useSharedBed, startMusic, bgMusicMode, setBgMusicMode, bgMusicAllowed } from "/js/audio.js?v=nmw1";
 
 const S = window.AoaSfx || null;
 const script = document.querySelector('script[src*="bingoAoaSfx"]');
@@ -115,8 +115,27 @@ const api = {
       const second = jackpotFlip ? "airhorn" : "football";
       jackpotFlip = !jackpotFlip;
       try { S && S.playPair("jackpot", second, { gain: 0.32, gain2: 0.28 }); } catch {}
+      // Full House stays the full big celebration, plus the comic buzzer, queued to play in turn (27 Dec 2026).
+      try { S && S.play("buzzer", { gain: 0.28, force: true, important: true }); } catch {}
     } else {
-      try { S && S.playPair("bellWin", "tennis", { gain: 0.28, gain2: 0.26 }); } catch {}
+      // 1 Line / 2 Lines (Gavin, 27 Dec 2026: bells, buzzers, horn win laps sprinkled, wins only, one at a time):
+      // ONE varied short win lap from the shared original pack, never one heard in the last few line wins.
+      // It goes through the turn-taking layer as a win sound, so it waits for the caller and plays in full.
+      // Dial (localStorage "bingo90.lineWinSfx"): { on: true, gain: 0.28, avoidLast: 4 }.
+      const W = { on: true, gain: 0.28, avoidLast: 4 };
+      try { Object.assign(W, JSON.parse(localStorage.getItem("bingo90.lineWinSfx") || "{}") || {}); } catch {}
+      if (W.on === false) { try { S && S.playPair("bellWin", "tennis", { gain: 0.28, gain2: 0.26 }); } catch {} return; }
+      const bag = ["bellWin", "bell", "airhorn", "buzzer", "clown"];
+      let h = []; try { h = JSON.parse(localStorage.getItem("bingo90.lineWinHist") || "[]") || []; } catch {}
+      let name = null;
+      for (let n = Math.min(Math.max(3, Number(W.avoidLast) || 4), bag.length - 1); n >= 0 && !name; n--) {
+        const recent = h.slice(-n);
+        const ok = bag.filter((x) => !recent.includes(x));
+        if (ok.length) name = ok[Math.floor(Math.random() * ok.length)];
+      }
+      h.push(name); while (h.length > 8) h.shift();
+      try { localStorage.setItem("bingo90.lineWinHist", JSON.stringify(h)); } catch {}
+      try { S && S.play(name, { gain: Number(W.gain) || 0.28, force: true, important: true, lineWin: true }); } catch {}
     }
   },
   miss() { try { S && S.playAlternate("bingoMiss", "clown", "slideDown", { gain: 0.22, category: "bingoMiss", cooldown: 7000 }); } catch {} },
@@ -147,7 +166,7 @@ if (typeof MutationObserver !== "undefined") {
 // ---- Music only on the Hub / in lobby + between-games intervals (Gavin, 27 Dec 2026) ----
 // Active gameplay (Eyes Down until Full House): fade the rotating tune bed out and pause it.
 // Back in the lobby / interval: fade it back in, unless the player switched Music off.
-async function loadAudio() { try { return await import("/js/audio.js?v=dab8"); } catch { return null; } }
+async function loadAudio() { try { return await import("/js/audio.js?v=nmw1"); } catch { return null; } }
 function applyPhase() {
   const playing = inGameplay();
   loadAudio().then((A) => { try { A && A.setGameplayQuiet && A.setGameplayQuiet(playing); } catch {} });

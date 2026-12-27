@@ -149,6 +149,14 @@ export function lapTurn(start, opts = {}) {
         return "queued";
       }
       if (label === "lap:line") lastLineAt = t;
+      // 27 Dec 2026 (Gavin: bells, buzzers, horn win laps sprinkled, wins only, one at a time): the ONE sprinkled line-win lap
+      // is kept and plays in turn after the line-win clap, never on top of it or the caller.
+      if (/^snippet:linewin:/.test(label)) {
+        bigQueue.push({ start, label, at: t, replays: 0, big: false });
+        note({ lap: label, queued: "sprinkled line-win lap, plays after the line-win sound" });
+        schedulePump(80);
+        return "queued";
+      }
       note({ lap: label, skipped: "one win celebration already kept" }); return "skipped";
     }
     if (label === "lap:line") lastLineAt = t;

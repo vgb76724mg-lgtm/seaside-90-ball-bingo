@@ -4,8 +4,8 @@
 // then "false_call_resume" ("Eyes down!" lap) as the slight pause ends. No "checking the card" beat on a false call.
 // Sounds are 100% original procedural Web Audio (no recordings, no TTS). Custom host voice slots
 // (bogus / falseCallResume / eyesDown in voiceSlots.json) still win when mapped.
-import { settings, unlock, voiceSlots, falseCallTwoParts } from "/js/audio.js?v=dab8";
-import { playCallerClip } from "/js/caller-clips.js?v=dab8";
+import { settings, unlock, voiceSlots, falseCallTwoParts } from "/js/audio.js?v=nmw1";
+import { playCallerClip } from "/js/caller-clips.js?v=nmw1";
 
 export const FALSE_CALL_DEFAULTS = { pauseOn: true, pauseMs: 2000, cooldownMs: 20000, houseBot: true, eyesDownResume: true, maxFalseCallsPerGame: 4 };
 export const FALSE_CALL_LIMITS = { pauseMs: [800, 4000, 200], cooldownMs: [5000, 60000, 5000] };

@@ -24,7 +24,7 @@ let gameplayQuiet = false; // music only in lobby / between-games intervals (Gav
 export const BG_MUSIC_KEY = "bingo90.bgMusicMode";
 export const BG_MUSIC_MODES = ["off", "intervals", "on"];
 export function bgMusicMode() {
-  try { const v = localStorage.getItem(BG_MUSIC_KEY); if (BG_MUSIC_MODES.includes(v)) return v; } catch {}
+  // Bingo has no music at all (Gavin, 27 Dec 2026). An older saved "on" / "intervals" is ignored.
   return "off";
 }
 export function setBgMusicMode(mode) {
@@ -34,7 +34,7 @@ export function setBgMusicMode(mode) {
   return mode;
 }
 function bgInGameplay() { return typeof document !== "undefined" && !!document.body && document.body.dataset.bingoPhase === "play"; }
-export function bgMusicAllowed() { const m = bgMusicMode(); return m === "on" || (m === "intervals" && !bgInGameplay()); }
+export function bgMusicAllowed() { return false; }
 export function setGameplayQuiet(on) {
   on = !!on; if (on === gameplayQuiet) return; gameplayQuiet = on;
   if (musicGain && ctx) { try { musicGain.gain.setTargetAtTime(targetMusicGain(), ctx.currentTime, on ? 0.18 : 0.6); } catch {} }
@@ -88,7 +88,7 @@ function tone(freq, dur, { type = "sine", vol = 0.3, when = 0, out = null, attac
   o.connect(g); g.connect(out || ctx.destination); o.start(t); o.stop(t + dur + 0.05);
 }
 const sv = () => settings.sfx * effMaster();
-export function chime() { if (!sv()) return; [1318.5, 1046.5, 1568].forEach((f, i) => tone(f, 0.9, { type: "triangle", vol: 0.22 * sv(), when: i * 0.12 })); }
+export function chime() { /* three-note chime removed: it overlapped every caller announcement (Gavin, 27 Dec 2026: no music in Bingo) */ }
 export function gong() { if (!sv()) return; [98, 147, 196.5, 262].forEach((f, i) => tone(f, 2.2, { type: "sine", vol: 0.25 * sv() / (i + 1), attack: 0.005 })); }
 export function dab() { if (!sv()) return; tone(220, 0.12, { type: "square", vol: 0.08 * sv() }); tone(110, 0.18, { type: "sine", vol: 0.25 * sv() }); }
 export function erase() { if (!sv()) return; tone(520, 0.09, { type: "sine", vol: 0.16 * sv() }); tone(760, 0.12, { type: "sine", vol: 0.12 * sv(), when: 0.06 }); }
@@ -354,7 +354,7 @@ export function playFalseCallBoo(when = 0) { return playLap("boo", null, { when 
 /** False BINGO claim: Part 1 buzzer straight away, then Part 2 crowd boo ~0.65 s later. */
 export function falseCallTwoParts(gap = 0.65) { const a = playFalseCallPart1(); playFalseCallBoo(gap); return a; }
 /** Between rounds / New Game: seaside calliope + 3 brass bell dings. */
-export function betweenRoundsBell() { return playLap("between", null); }
+export function betweenRoundsBell() { return false; } // musical calliope + bells removed (Gavin, 27 Dec 2026: no music in Bingo)
 
 // ---- Voice slots: drop MP3s in /voice/ and map them in /voice/voiceSlots.json (or the Host Settings drawer). Keys: "1".."90", eyesDown, win1, win2, win3, bogus, checking.
 const SLOT_KEY = "bingo90.voiceSlots.v1";
