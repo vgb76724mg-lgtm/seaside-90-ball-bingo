@@ -6,8 +6,17 @@ function safeJSON(s) { try { return JSON.parse(s) || {}; } catch { return {}; } 
 let duckFactor = 1;
 const audioListeners = new Set();
 export function subscribeAudio(fn) { audioListeners.add(fn); return () => audioListeners.delete(fn); }
+
+function aoaMusicCurve(v) {
+  v = Number(v);
+  if (!isFinite(v)) return 0;
+  v = Math.max(0, Math.min(1, v));
+  if (v <= 0.35) return 0;
+  const t = (v - 0.35) / 0.65;
+  return t * t;
+}
 function effMaster() { return settings.muted ? 0 : Math.max(0, Math.min(1, typeof settings.master === "number" ? settings.master : 0.85)); }
-function targetMusicGain() { return settings.music * effMaster() * 0.28 * duckFactor; }
+function targetMusicGain() { return settings.music * aoaMusicCurve(effMaster()) * 0.28 * duckFactor; }
 export const musicDucked = () => duckFactor < 1;
 export function duckMusic(on) {
   duckFactor = on ? 0.3 : 1;

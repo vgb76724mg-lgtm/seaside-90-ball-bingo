@@ -7,6 +7,7 @@ export const aoa = createAoaAudio({
   fairDefault: false,
   isMuted: () => !!settings.muted || !settings.sfx || (typeof settings.master === "number" && settings.master <= 0.001),
   getVolume: () => (typeof settings.master === "number" ? settings.master : 0.85) * settings.sfx,
+  getMasterVolume: () => (settings.muted ? 0 : (typeof settings.master === "number" ? settings.master : 0.85)),
 });
 aoa.attach();
 export function addFairgroundControl(host, slider = true) { return mountFairgroundButton(aoa, host, { slider }); }

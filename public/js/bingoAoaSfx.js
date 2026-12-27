@@ -49,7 +49,7 @@ function stopBed() {
 }
 
 if (S) {
-  S.configure({ level: () => sfxLevel() });
+  S.configure({ level: () => sfxLevel(), musicLevel: () => master() });
 }
 
 if (wantBed) {
