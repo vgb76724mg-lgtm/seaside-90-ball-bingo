@@ -1,3 +1,4 @@
+import { bingoKnock } from "./bingoHaptics.js?v=hap1";
 // Between-games "TICKETS!" drop-down 1–6 ticket picker for /play and /ticket phones (26 Dec 2026, JS47).
 // Fixed overlay near the top of the phone: no layout shift, sits under Settings (75) and the Welcome Card (9000).
 export const TICKETS_DELAY_MS = 3500;   // right as the Full House siren tails off
@@ -75,7 +76,7 @@ export function mountTicketsPopup({ getCount, getMax = () => 6, onPick }) {
     ok.hidden = false;
     clearTimeout(autoT);
     clearTimeout(hideT); hideT = setTimeout(hide, 1100);
-    try { if (navigator.vibrate) navigator.vibrate(25); } catch {}
+    bingoKnock(25); // knock only above 50% volume (bingoHaptics.js)
   };
   return { show, hide, paint, get visible() { return visible; }, el };
 }

@@ -1,5 +1,5 @@
 import { aoa, addFairgroundControl, mountBingoVolumePill } from "/js/aoaBingo.js?v=dab8";
-import { TicketView } from "/js/ticket-view.js?v=dab3";
+import { TicketView } from "/js/ticket-view.js?v=fit7";
 import { ballColour } from "/js/drum.js";
 import * as A from "/js/audio.js?v=dab8";
 import { winOverlay, toast, hintOnce, winnerBanner } from "/js/fx.js";
@@ -7,11 +7,12 @@ import { AVATARS, avatarById } from "/shared/avatars.js";
 import { paintAutoLook } from "/js/autoDabLook.js";
 import { STAGES, BANTER } from "/shared/bingo.js";
 import { handleFalseCallBeat, quietFalseCallToast } from "/js/false-call.js?v=dab8";
-import { setupOptionsMenu, paintCounts } from "/js/options.js?v=vcf3";
+import { setupOptionsMenu, paintCounts } from "/js/options.js?v=fit5";
 import { celebrateWin, stopWinLights, mountWinLightsToggle } from "/js/winLights.js?v=dab8";
 import { bindInviteButton } from "/js/inviteShare.js?v=sh2";
 import { playTicketsCall } from "/js/caller-clips.js?v=dab8";
-import { mountTicketsPopup, TICKETS_DELAY_MS, ticketsDelayMs } from "/js/ticketsPopup.js?v=tk3";
+import { mountTicketsPopup, TICKETS_DELAY_MS, ticketsDelayMs } from "/js/ticketsPopup.js?v=tk4";
+import { bingoKnock } from "./bingoHaptics.js?v=hap1";
 import { saveProfile } from "/js/aoaProfile.js";
 import { mountJoinWallet, mountGameWallet, paintGameWallet, winnerCelebration, creditWinOnce, getProfile, ownerBits, isReservedOwnerName, RESERVED_NAME_MSG } from "/js/aoaWalletUI.js?v=fh1";
 
@@ -222,7 +223,7 @@ function handle(m) {
     setBall(m.current); $("callerImg").src = avatarById(m.caller).img;
     paintWaiting();
     updateClaim();
-  } else if (m.t === "ball") { setBall(m.n, true); $("callTxt").textContent = m.call; if (navigator.vibrate) try { navigator.vibrate(60); } catch {} }
+  } else if (m.t === "ball") { setBall(m.n, true); $("callTxt").textContent = m.call; bingoKnock(60); } // knock only above 50% volume (bingoHaptics.js)
   else if (m.t === "eyesdown") { $("callTxt").textContent = m.line; window.BingoAoa?.startBell(); }
   else if (m.t === "count_result") { if (!m.ok) { toast(m.msg, 2800); selCnt(); } else if (m.nextGame) toast("Fresh tickets for the next game ✔", 1800); }
   else if (m.t === "claim_result" && !m.ok) {

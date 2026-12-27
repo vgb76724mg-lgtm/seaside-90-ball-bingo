@@ -225,3 +225,114 @@ body.qrSignin .aoaWalletCard #wcName.needsName{border-color:#ff6b8a;box-shadow:0
 @media (max-width:340px){.tkPopN{height:48px;font-size:24px}.tkPopTitle{font-size:23px}}
 @media (prefers-reduced-motion:reduce){.tkPopCard{transition:none}}
 
+
+/* LAST CALLS overlap fix (Gavin, 27 Dec 2026, JS47): on phones the strip stays in normal flow directly above
+   Ticket 1 instead of sticking under the top bar, so scrolling (solo page is taller than the screen; short in-app
+   views) can never slide a ticket underneath it. Layout otherwise unchanged. */
+@media (max-width:820px){
+  body.play .prevCalls, body.phone #gameScreen .prevCalls{position:relative !important;top:auto !important}
+}
+
+/* Stage pills in the previous-calls panel (Gavin, 27 Dec 2026, JS47): phone /play and /ticket. The 1 Line / 2 Lines /
+   Full House pills sit in the panel's top row where "LAST CALLS" was; that label is removed. Smaller text, readable. */
+@media (max-width:820px){
+  body.phone .pcHead.pcStages .pcLbl{display:none}
+  body.phone .pcHead.pcStages > .stages{display:flex;align-items:center;justify-content:flex-start;flex-wrap:nowrap;gap:3px;margin:0;font-size:11px;min-width:0}
+  body.phone .pcHead.pcStages > .stages .stage{padding:1px 6px;border-width:2px;line-height:1.25;white-space:nowrap}
+  body.phone .pcHead.pcStages > .stages .arrow{font-size:10px}
+  body.phone .pcHead.pcStages .pcCards{font-size:11px}
+}
+
+/* "LAST CALLS" label removed completely on phones (Gavin, 27 Dec 2026, JS47). */
+@media (max-width:820px){ body.phone .pcLbl{display:none !important} }
+
+/* Solo /play phones: keep the big drawn ball (.pdrum) below the two tickets and visible without scrolling.
+   On shorter screens the caller strip and the drum + big ball share one row (Gavin, 27 Dec 2026). */
+@media (max-width:820px) and (max-height:800px){
+  body.play.twoTk .pleft{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 8px}
+  body.play.twoTk .pleft > .pcaller{flex:1 1 0;min-width:0;flex-wrap:wrap;gap:4px}
+  body.play.twoTk .pleft > .pdrum{flex:0 0 auto;gap:6px}
+  body.play.twoTk .pleft > .pdrum canvas{width:64px;height:64px}
+  body.play.twoTk .pleft > .pdrum .cur{width:72px;height:72px;font-size:36px;border-width:4px}
+  body.play.twoTk .pleft > .pcaller img{height:40px}
+  body.play.twoTk .pleft > #board, body.play.twoTk .pleft > .pctl, body.play.twoTk .pleft > .psettings{flex:1 0 100%}
+}
+
+/* Multiplayer /ticket phones (Gavin, 27 Dec 2026, JS47): top info moved into the ⚙️ Ticket options menu; the big current
+   ball sits below the two tickets, like the solo layout Gavin liked. */
+@media (max-width:820px){
+  body.tkClear #gameScreen > .bar, body.tkClear #gameScreen > .callRow{display:none !important}
+  body.tkClear #gameScreen{padding-top:40px}
+  body.tkClear #ticketBallRow{display:flex;align-items:center;justify-content:center;margin:6px 0 0}
+  body.tkClear #ticketBallRow .callerMini img{display:none}
+  body.tkClear #ticketBallRow .cur{width:104px;height:104px;font-size:54px;border-width:6px}
+  body.tkClear.tkPauseMenu #optsBtn{display:none !important}
+  .tkMenuInfo{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 8px;margin:4px 0 10px;padding:8px;border-radius:14px;background:#ffffff10}
+  .tkMenuInfo[hidden]{display:none}
+  .tkMenuInfo #callTxt{flex:1 0 100%;font-size:16px;padding:5px 8px}
+  .tkMenuInfo .pubStrip{flex:1 0 100%}
+  .tkMenuInfo #hallBadge{font-size:12px}
+  #aoaPauseMenu .aoaPzOpts{margin-top:6px}
+}
+
+/* /ticket phones (27 Dec 2026, JS47): no empty pause row above the previous-calls panel; the small ghosted pause button
+   sits at the right end of the panel's top row, and the ball count sits just after the stage pills. Frees height so the
+   whole big ball (with the solo-style drum beside it) shows above the bottom dock. */
+@media (max-width:820px){
+  body.tkClear #gameScreen{padding-top:6px}
+  body.tkClear .prevCalls .pcHead{min-height:34px;padding-right:36px}
+  body.tkClear .prevCalls .pcHead .pcCount{margin-left:6px}
+  body.tkClear .prevCalls .pcHead .pcCards:not([hidden]){margin-left:auto}
+  body.tkClear #ticketBallRow{gap:10px;margin:6px 0 0}
+  body.tkClear #ticketBallRow #ticketDrum{width:84px;height:84px;flex:0 0 auto}
+  body.tkClear #ticketBallRow .cur{width:96px;height:96px;font-size:50px;border-width:6px}
+}
+@media (max-width:820px) and (max-height:700px){
+  body.tkClear #ticketBallRow #ticketDrum{width:76px;height:76px}
+  body.tkClear #ticketBallRow .cur{width:88px;height:88px;font-size:46px;border-width:5px}
+}
+
+/* Solo /play phones (27 Dec 2026, JS47): FREE PLAY / hall-count row hidden; volume + Caller ON live in Ticket options. */
+@media (max-width:820px){
+  body.play.playClear #subMeta{display:none !important}
+  body.play.playClear #optsBtn{display:none !important}
+  .playMenuInfo #bingoVolSlot{display:inline-flex}
+  .playMenuInfo .callerToggle{font-size:14px;min-height:36px}
+}
+@media (max-width:820px) and (max-height:800px){
+  body.play.playClear.twoTk .pleft > .pdrum canvas{width:84px;height:84px}
+  body.play.playClear.twoTk .pleft > .pdrum .cur{width:92px;height:92px;font-size:46px;border-width:5px}
+  body.play.playClear.twoTk .pleft > .pcaller{flex-wrap:nowrap;align-items:center}
+  body.play.playClear.twoTk .pleft > .pcaller .callTxt{white-space:normal}
+}
+/* /ticket phones, 3–6 tickets: the "6 cards · scroll ↓" hint has no room beside the stage pills, count and tucked pause
+   button (it ran over the Full House pill), so it is hidden there; the tickets still scroll as before. */
+@media (max-width:820px){ body.tkClear .prevCalls .pcHead .pcCards{display:none !important} }
+
+/* Bingo ball-cage backdrop (Gavin, 27 Dec 2026, JS47): big realistic cage behind the tickets on phones. */
+#cageBackdrop{position:fixed;inset:0;z-index:0;pointer-events:none}
+#cageBackdrop[hidden]{display:none}
+@media (max-width:820px){
+  body.phone.cageBackdropOn #gameScreen, body.phone.cageBackdropOn .playGrid, body.phone.cageBackdropOn main{position:relative;z-index:1}
+  body.phone.cageBackdropOn .ticket-wrap{background:rgba(255,206,58,.56)}
+  body.phone.cageBackdropOn .ticket-wrap.ready{background:rgba(255,206,58,.66)}
+  /* small duplicate drum removed: the big cage is the backdrop now; the big drawn ball stays below the tickets */
+  body.phone.cageBackdropOn.play .pdrum canvas#drum, body.phone.cageBackdropOn #ticketDrum{display:none !important}
+  body.phone.cageBackdropOn.play .pdrum, body.phone.cageBackdropOn #ticketBallRow{justify-content:center}
+}
+
+/* 3 tickets (Gavin, 27 Dec 2026, JS47): tickets keep their original size; only the lower current-ball area shrinks. */
+@media (max-width:820px){
+  body.phone.threeTk .prevCalls{padding-top:3px;padding-bottom:3px;margin-bottom:0}
+  body.phone.threeTk #ticketBallRow{margin:2px 0 0}
+  body.phone.threeTk #ticketBallRow .cur, body.phone.threeTk.cageBackdropOn #ticketBallRow .cur{width:60px;height:60px;font-size:31px;border-width:4px}
+  body.play.threeTk .pleft{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:2px 8px}
+  body.play.threeTk .pleft > .pcaller{flex:1 1 0;min-width:0;flex-wrap:nowrap;align-items:center}
+  body.play.threeTk .pleft > .pcaller img{height:34px}
+  body.play.threeTk .pleft > .pdrum{flex:0 0 auto}
+  body.play.threeTk .pleft > .pdrum .cur, body.play.threeTk.cageBackdropOn .pleft > .pdrum .cur{width:60px;height:60px;font-size:31px;border-width:4px}
+  body.play.threeTk .pleft > #board, body.play.threeTk .pleft > .pctl, body.play.threeTk .pleft > .psettings{flex:1 0 100%}
+}
+@media (max-width:820px) and (max-height:700px){
+  body.phone.threeTk #ticketBallRow .cur, body.phone.threeTk.cageBackdropOn #ticketBallRow .cur{width:50px;height:50px;font-size:26px;border-width:3px}
+}

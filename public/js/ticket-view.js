@@ -3,7 +3,7 @@
 // Big Numbers mode, last-called highlight. Ticket identity = original deal index (data-ti),
 // so claims, Undo Dab and the flashing winner row always land on the right ticket after re-sorting.
 import { ticketToGo } from "/shared/bingo.js";
-import { paintPrevCalls } from "/js/prevCalls.js";
+import { paintPrevCalls } from "/js/prevCalls.js?v=fit5";
 const INKS = ["#ff2e88", "#ff2e88", "#7b2cff", "#0094ff"];
 const AUTO_DAB_NEXT_CALL_MS = 1200; // dab a missed ball as the next number starts being spoken
 // Highlight delay (26 Dec 2026, JS47): Nan's playtest — the helper ring on a newly called number waits
@@ -239,7 +239,8 @@ export class TicketView {
     this.el.classList.toggle("compact", this.mode === "compact");
     this.el.classList.toggle("big", this.mode === "big");
     this.el.classList.toggle("many", n >= 4); document.body.classList.toggle("many", n >= 4);
-    document.body.classList.toggle("twoTk", n === 2); // 2 tickets from the off: squeeze both onto one phone screen (24 Dec 2026, JS47)
+    document.body.classList.toggle("twoTk", n === 2);
+    document.body.classList.toggle("threeTk", n === 3); // 3 tickets: lower current-ball area shrinks to make room (Gavin, 27 Dec 2026) // 2 tickets from the off: squeeze both onto one phone screen (24 Dec 2026, JS47)
     // Scroll mode (Gavin, 19 Dec 2026): every ticket is shown in one vertical stack and the page scrolls
     // up and down through them, so the pager is no longer needed.
     for (const w of this.list.children) w.hidden = false;
