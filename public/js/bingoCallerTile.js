@@ -63,6 +63,12 @@
     const shine = document.createElement("span"); shine.className = "bctShine";
     tile.append(pic, shine);
     tile.addEventListener("click", onTap);
+    // iPhone: a click is dropped if the finger drifts and the page scrolls, or if the tile is moved
+    // between touchstart and touchend. Toggle on pointerup instead when the press stayed on the tile,
+    // and ignore the click that may follow. Hold the tile still while a finger is on it.
+    tile.addEventListener("pointerdown", onPress);
+    tile.addEventListener("pointerup", onRelease);
+    tile.addEventListener("pointercancel", onCancel);
     document.body.appendChild(tile);
     return tile;
   }
@@ -85,10 +91,34 @@
     if (!isPlay) return s.callerOn !== false && master > 0;
     return cv ? cv.callerOn() : (!!s.voice && s.callerOn !== false && master > 0);
   }
+  let press = null, lastPointerToggle = 0, holding = false;
+  function onPress(e) {
+    holding = true;
+    press = { id: e.pointerId, x: e.clientX, y: e.clientY, t: Date.now() };
+  }
+  function onCancel() { holding = false; press = null; queue(); }
+  function onRelease(e) {
+    holding = false;
+    const p = press; press = null;
+    queue();
+    if (!p || p.id !== e.pointerId) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    const moved = Math.hypot(e.clientX - p.x, e.clientY - p.y);
+    if (moved > 14 || Date.now() - p.t > 1200) return;
+    const r = tile.getBoundingClientRect();
+    if (e.clientX < r.left - 8 || e.clientX > r.right + 8 || e.clientY < r.top - 8 || e.clientY > r.bottom + 8) return;
+    lastPointerToggle = Date.now();
+    onTap(e);
+  }
   function onTap(e) {
     e.stopPropagation();
+    if (e.type === "click" && Date.now() - lastPointerToggle < 700) return; // already toggled on pointerup
     const cv = window.__bingoCallerVoice;
-    if (!cv || !audio) return;
+    if (!cv || !audio) { loadVoice().then(() => { if (window.__bingoCallerVoice && audio) toggleVoice(); }); return; }
+    toggleVoice();
+  }
+  function toggleVoice() {
+    const cv = window.__bingoCallerVoice;
     try { cv.unlockCaller(); } catch {}
     const on = voiceOn();
     if (!isPlay) {
@@ -215,6 +245,7 @@
   function update() {
     if (!document.body) return;
     ensureTile();
+    if (holding && tile && !tile.hidden) return; // keep the tile still under the finger so the tap lands
     const active = isPhone() && inGame() && player && !owner.trip && document.querySelector("#tickets .ticket-wrap");
     if (!active || menuOpen()) { hide(); return; }
     const n = ticketCount();
