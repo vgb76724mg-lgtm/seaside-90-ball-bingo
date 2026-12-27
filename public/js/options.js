@@ -8,7 +8,7 @@
     };
   })();
 
-import { loadHighlightDelay, clampHighlightDelay, HIGHLIGHT_DELAY_KEY, HIGHLIGHT_DELAY_DEFAULT_MS } from "/js/ticket-view.js?v=dab2";
+import { loadHighlightDelay, clampHighlightDelay, HIGHLIGHT_DELAY_KEY, HIGHLIGHT_DELAY_DEFAULT_MS } from "/js/ticket-view.js?v=dab3";
 import { shareInvite, inviteFeedback, showInviteFeedback, DEFAULT_BINGO_URL } from "/js/inviteShare.js?v=sh2";
 
 // Per-phone bingo display options (saved in localStorage) + the ⚙️ options menu.

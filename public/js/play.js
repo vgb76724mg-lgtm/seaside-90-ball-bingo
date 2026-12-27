@@ -4,14 +4,14 @@ import "/js/freePill.js"; // OLL-345: FREE PLAY pill auto-hides after 30 min of 
 import { aoa, addFairgroundControl, mountBingoVolumePill } from "/js/aoaBingo.js?v=dab8";
 import { Drum, ballColour } from "/js/drum.js";
 import { buildBoard, paintBoard } from "/js/board.js";
-import { TicketView } from "/js/ticket-view.js?v=dab2";
+import { TicketView } from "/js/ticket-view.js?v=dab3";
 import * as A from "/js/audio.js?v=dab8";
 import * as CV from "/js/caller-voice.js?v=dab8"; // OLL-355 British caller voice + crowd call-and-response (synth only)
 import { winOverlay, toast, hintOnce, winnerBanner } from "/js/fx.js";
 import { AVATARS, avatarById } from "/shared/avatars.js";
 import { bindInviteButton } from "/js/inviteShare.js?v=sh2";
 import { makeDraw, generateTickets, verifyClaim, CALLS, BANTER, STAGES } from "/shared/bingo.js";
-import { setupOptionsMenu, paintCounts } from "/js/options.js?v=vcf2";
+import { setupOptionsMenu, paintCounts } from "/js/options.js?v=vcf3";
 import { paintAutoLook } from "/js/autoDabLook.js";
 import { winnerCelebration, creditWinOnce, getProfile, ownerBits } from "/js/aoaWalletUI.js?v=fh1";
 import { handleFalseCallBeat, quietFalseCallToast, mountFalseCallDials, loadFalseCallCfg, nextBanter } from "/js/false-call.js?v=dab8";

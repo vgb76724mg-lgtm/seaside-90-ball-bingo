@@ -1,5 +1,5 @@
 import { aoa, addFairgroundControl, mountBingoVolumePill } from "/js/aoaBingo.js?v=dab8";
-import { TicketView } from "/js/ticket-view.js?v=dab2";
+import { TicketView } from "/js/ticket-view.js?v=dab3";
 import { ballColour } from "/js/drum.js";
 import * as A from "/js/audio.js?v=dab8";
 import { winOverlay, toast, hintOnce, winnerBanner } from "/js/fx.js";
@@ -7,7 +7,7 @@ import { AVATARS, avatarById } from "/shared/avatars.js";
 import { paintAutoLook } from "/js/autoDabLook.js";
 import { STAGES, BANTER } from "/shared/bingo.js";
 import { handleFalseCallBeat, quietFalseCallToast } from "/js/false-call.js?v=dab8";
-import { setupOptionsMenu, paintCounts } from "/js/options.js?v=vcf2";
+import { setupOptionsMenu, paintCounts } from "/js/options.js?v=vcf3";
 import { celebrateWin, stopWinLights, mountWinLightsToggle } from "/js/winLights.js?v=dab8";
 import { bindInviteButton } from "/js/inviteShare.js?v=sh2";
 import { playTicketsCall } from "/js/caller-clips.js?v=dab8";
