@@ -28,7 +28,7 @@
     o.trip = s.trip === true; return o; })();
 
   const css = `
-#bctTile{position:fixed;z-index:30;margin:0;padding:0;border:0;border-radius:6px;overflow:hidden;background:transparent;cursor:pointer;
+#bctTile{position:absolute;z-index:3;margin:0;padding:0;border:0;border-radius:6px;overflow:hidden;background:transparent;cursor:pointer;
   -webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:opacity .25s}
 #bctTile[hidden]{display:none!important}
 #bctTile img{position:absolute;left:-45%;top:-2%;width:190%;height:230%;object-fit:cover;object-position:50% 0%;pointer-events:none;
@@ -69,7 +69,7 @@
     tile.addEventListener("pointerdown", onPress);
     tile.addEventListener("pointerup", onRelease);
     tile.addEventListener("pointercancel", onCancel);
-    document.body.appendChild(tile);
+    document.body.appendChild(tile); // moved into its blank cell by place()
     return tile;
   }
 
@@ -253,13 +253,14 @@
     const blocks = blockers();
     let cell = current && current.isConnected && current.classList.contains("blank") && suitable(current, blocks) ? current : null;
     if (!cell) cell = pick(blocks);
-    if (!cell) { hide(); return; }
+    if (!cell || !cell.classList.contains("blank") || /\d/.test(cell.textContent)) { hide(); return; }
     const moved = cell !== current;
     current = cell;
-    const r = cell.getBoundingClientRect();
+    // Attach the caller to the blank tile itself, so it scrolls and moves with that tile and can never
+    // be left behind over a numbered tile (it used to be position:fixed over the page).
+    if (tile.parentElement !== cell) cell.appendChild(tile);
     const set = (k, v) => { if (tile.style[k] !== v) tile.style[k] = v; };
-    set("left", Math.round(r.left) + "px"); set("top", Math.round(r.top) + "px");
-    set("width", Math.round(r.width) + "px"); set("height", Math.round(r.height) + "px");
+    set("left", "0px"); set("top", "0px"); set("width", "100%"); set("height", "100%");
     const op = String(owner.opacity / 100);
     if (pic.style.opacity !== op) pic.style.opacity = op;
     const src = callerSrc();
