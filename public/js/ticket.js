@@ -276,6 +276,8 @@ $("claim").onclick = () => {
   send({ t: "claim", stage: state ? state.stage : undefined });
 };
 window.__bingoPhone = { tv, get state() { return state; }, get pid() { return pid; } };
+// In-game join QR / text link (JS47): this ticket's current room, or the Hub if not in a room.
+window.__aoaJoinLink = () => (room ? { url: location.origin + "/ticket?room=" + room, inRoom: true } : { url: "", inRoom: false });
 // OLL-346: an invite link /ticket?room=XXXX drops straight onto a live ticket — no code entry, no name/avatar wall.
 // New arrivals send no name, so the server seats them as "Player N" (never "You"); a phone that already sat here rejoins its seat.
 // 26 Dec 2026 (JS47): a brand-new phone scanning the TV QR (no saved Acid Wallet, no seat in this room yet) now sees the

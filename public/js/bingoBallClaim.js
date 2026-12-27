@@ -22,6 +22,7 @@
   }
   function menuOpen() {
     if (document.documentElement.classList.contains("aoaPzOpen")) return true;
+    if (document.getElementById("aoaFriendPop")) return true;
     for (const id of ["optsMenu", "aoaPauseMenu", "ticketsPopup", "tkPop"]) {
       const m = document.getElementById(id);
       if (m && !m.hidden && m.getClientRects().length) return true;

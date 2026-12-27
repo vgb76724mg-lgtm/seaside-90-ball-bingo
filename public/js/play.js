@@ -243,6 +243,8 @@ tv.onChange = () => flashAuto();
 setupOptionsMenu($("optsBtn"), "bingo90.opts", o => { opts = o; tv.setOptions({ autoSort: o.autoSort, togo: o.togo, big: o.big, lastCalled: o.lastCalled }); flashAuto(); });
 newGame();
 hintOnce("solocaller", "Tip: tap the caller to swap who's calling");
+// In-game join QR / text link (JS47): current live room, or the Hub if this phone is not in a room.
+window.__aoaJoinLink = () => (live.code ? { url: location.origin + "/ticket?room=" + live.code, inRoom: true } : { url: "", inRoom: false });
 window.__bingoSolo = { tv, get called() { return called; }, get stage() { return stage; }, get room() { return live.code; }, get live() { return live.on; } };
 
 // OLL-346: Solo /play is backed by a live server room, so Invite Friend texts a direct link into THIS game.

@@ -517,15 +517,9 @@ export function createBingoServer() {
         // OLL-345: an invited friend arriving mid-game.
         let restarted = false;
         if (isNew && midGame) {
-          if (humansBefore <= 1) {
-            // Just one player was mid-game: restart into a fresh game straight away, everyone (incl. the newcomer) gets fresh tickets.
-            clearTimeout(room.timer); freshGame(room); restarted = true;
-            buyIn(room); room.status = "playing"; room.pausedUntil = Date.now() + 3500; schedule(room); // fresh game starts straight away
-            for (const q of room.players.values()) q.waitingNext = false;
-          } else {
-            // 2+ players already mid-game: seat the newcomer now with a fresh ticket, waiting (😠) for the next game.
-            p.waitingNext = true; p.joinedGameId = room.gameId;
-          }
+          // In-game join QR (JS47): a friend scanning a player's QR joins this same live game with their own fresh ticket.
+          // Never restart the game already under way (it used to restart when just one player was mid-game).
+          p.waitingNext = false;
         }
         if (restarted) { for (const q of room.players.values()) sendTickets(room, q); broadcast(room, { t: "freshstart", name: p.name }); }
         else sendTickets(room, p);
