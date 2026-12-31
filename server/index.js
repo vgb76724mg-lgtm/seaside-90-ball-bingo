@@ -290,7 +290,7 @@ app.get("/api/live-tv", (_req, res) => {
   function publicState(room) {
     return {
       t: "state", code: room.code, called: room.called, current: room.called.at(-1) ?? null,
-      stage: room.stage, stageName: STAGES[room.stage] || "Game over", status: room.status,
+      stage: room.stage, stageName: STAGES[room.stage] || "Game over", status: room.status, midJoinWait: room.midJoinWait !== false,
       speed: room.speed, winners: room.winners, caller: room.caller, gameId: room.gameId,
       maxTickets: room.maxTickets, canChangeTickets: betweenGames(room),
       hallCount: room.players.size, humanCount: humansOf(room).length, houseCount: houseOf(room).length,
@@ -509,7 +509,7 @@ app.get("/api/live-tv", (_req, res) => {
         const avatar = AVATAR_IDS.includes(m.avatar) ? m.avatar : AVATAR_IDS[humansOf(room).length % AVATAR_IDS.length];
         let p = m.pid && room.players.get(m.pid);
         const isNew = !p;
-        const midGame = room.called.length > 0 && room.status === "playing";
+        const midGame = room.status === "playing"; // item 8: eyes down counts even before the first ball
         const humansBefore = humansOf(room).length;
         if (isNew) stepHouseAside(room);
         // OLL-345: never store "You" as a server-side name; unnamed players get "Player N".
@@ -526,7 +526,8 @@ app.get("/api/live-tv", (_req, res) => {
         if (isNew && midGame) {
           // In-game join QR (JS47): a friend scanning a player's QR joins this same live game with their own fresh ticket.
           // Never restart the game already under way (it used to restart when just one player was mid-game).
-          p.waitingNext = false;
+          // Waiting screen (item 8, JS47): default ON — a new mid-game joiner waits for the next game instead of getting tickets now.
+          p.waitingNext = room.midJoinWait !== false;
         }
         if (restarted) { for (const q of room.players.values()) sendTickets(room, q); broadcast(room, { t: "freshstart", name: p.name }); }
         else sendTickets(room, p);
@@ -535,6 +536,14 @@ app.get("/api/live-tv", (_req, res) => {
         return;
       }
       const room = ws.room; if (!room) return;
+      if (m.t === "midJoinWait") {
+        // Waiting screen option (item 8, JS47), owner PIN 4444. Default: waiting screen for mid-game joiners.
+        if (String(m.pin || "") !== OWNER_PIN) { send(ws, { t: "midJoinWaitResult", ok: false, msg: "Wrong PIN" }); return; }
+        room.midJoinWait = m.wait !== false;
+        send(ws, { t: "midJoinWaitResult", ok: true, wait: room.midJoinWait });
+        broadcast(room, publicState(room));
+        return;
+      }
       if (m.t === "highlightDelay") {
         // Owner Highlight delay (PIN 4444), 0-10 s in 0.5 s steps: one room-wide setting shared by the TV drawer and phone ticket options (JS47).
         if (String(m.pin || "") !== OWNER_PIN) { send(ws, { t: "highlightDelayResult", ok: false, msg: "Wrong PIN" }); return; }
