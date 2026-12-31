@@ -84,3 +84,21 @@
   setInterval(ownerBox, 1500);
   window.__aoaWaiting = { state: function () { return lastState; } };
 })();
+
+// Name @ Venue on the waiting screen (JS47)
+(function () {
+  if (window.__aoaVenueWait) return; window.__aoaVenueWait = true;
+  var venues = {};
+  var Native = window.WebSocket;
+  function onMsg(e) { try { var m = JSON.parse(e.data); if ((m.t || m.type) === "aoaVenues") { (m.players || []).forEach(function (p) { if (p && p.name && p.venue) venues[p.name] = p.venue; }); } } catch (x) {} }
+  var W = function (u, pr) { var ws = pr === undefined ? new Native(u) : new Native(u, pr); ws.addEventListener("message", onMsg); return ws; };
+  W.prototype = Native.prototype; W.OPEN = 1; W.CLOSED = 3; W.CONNECTING = 0; W.CLOSING = 2; window.WebSocket = W;
+  setInterval(function () {
+    document.querySelectorAll("#aoaWaiting .wName").forEach(function (el) {
+      var base = el.getAttribute("data-aoa-base") || el.textContent.trim();
+      if (!el.getAttribute("data-aoa-base")) el.setAttribute("data-aoa-base", base);
+      var v = venues[base];
+      if (v && !el.querySelector(".aoaVn")) { el.innerHTML = ""; var a = document.createElement("span"); a.textContent = base; var b = document.createElement("span"); b.className = "aoaVn"; b.style.cssText = "display:block;font-size:.75em;color:#ffe27a"; b.textContent = "@ " + v; el.appendChild(a); el.appendChild(b); }
+    });
+  }, 1000);
+})();

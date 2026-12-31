@@ -126,3 +126,33 @@ body.tv{height:100vh;overflow:hidden;display:flex;flex-direction:column;font-siz
 .fsBtn[hidden]{display:none!important}
 .fsBtn{font-weight:900;white-space:nowrap;cursor:pointer}
 .fsBtn.on{outline:3px solid var(--sun);outline-offset:1px}
+
+/* TV layout: keep the right-hand join column (QR, room code, pot) inside the hall above the controls and ticker (JS47) */
+@media (min-width: 821px) and (orientation: landscape) {
+  body.tv .join{overflow:visible}
+  body.tv .join .qrCard{flex:0 0 auto;min-height:0}
+  body.tv .join .qrCard img{max-height:min(36vmin,26vh)}
+  body.tv #potBoard{flex:0 1 auto;min-height:0}
+  body.tv .join .qrCard{overflow:visible;display:flex;flex-direction:column;align-items:center}
+  body.tv .join .qrCard img{max-height:min(24vmin,17vh) !important;width:auto !important;max-width:100%}
+}
+/* Tablet landscape TV: tighten the join column so the pot and player list fit above the controls (JS47) */
+@media (min-width: 821px) and (max-width: 1279px) and (orientation: landscape) {
+  body.tv .join .qrCard img{max-height:min(14vmin,10vh) !important}
+  body.tv .join .qrCard{padding:.6vmin}
+  body.tv .join .roomCode b{font-size:5vmin}
+  body.tv .join .roomCode{font-size:2.2vmin}
+  body.tv #potBoard{flex:0 0 auto}
+  body.tv .join .players{flex:0 0 auto}
+}
+@media (min-width: 821px) and (max-width: 1279px) and (orientation: landscape) {
+  body.tv .join{zoom:.8}
+}
+/* Phone portrait TV: keep the pot's player rows above the sticky Eyes Down bar (JS47) */
+@media (max-width: 820px) and (orientation: portrait) {
+  body.tv .join .qrCard img{width:min(190px,48vw) !important}
+  body.tv .join .qrCard{padding:6px}
+}
+@media (max-width: 820px) and (orientation: portrait) {
+  body.tv main.hall .join{zoom:.74}
+}
