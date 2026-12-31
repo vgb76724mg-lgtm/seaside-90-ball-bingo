@@ -16,7 +16,7 @@ import { playTicketsCall } from "/js/caller-clips.js?v=nmw1";
 const $ = id => document.getElementById(id);
 const drum = new Drum($("drum"));
 buildBoard($("board"));
-let state = null, ws = null, code = sessionStorage.getItem("bingo90.room") || new URLSearchParams(location.search).get("room") || "";
+let state = null, ws = null, code = new URLSearchParams(location.search).get("room") || sessionStorage.getItem("bingo90.room") || "";
 let ballsSinceCaller = 0, base = location.origin;
 
 async function resolveBase() {
@@ -296,7 +296,7 @@ CV.mountCallerToggle($("bingoVolSlot").parentElement); // OLL-355 caller voice O
     const pr = m.prizes || {};
     pot.innerHTML = '<div style="font-size:clamp(16px,2.2vw,24px);color:#ffd23f">🏆 POT 🪙 ' + fmt(m.pot) + ' fun chips' + (m.locked ? "" : ' <small style="opacity:.75">(so far)</small>') + '</div>' +
       '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;font-size:clamp(12px,1.4vw,16px)"><span>1 Line ' + fmt(pr.line1) + '</span><span>· 2 Lines ' + fmt(pr.line2) + '</span><span>· Full House ' + fmt(pr.fullHouse) + '</span></div>' +
-      '<div style="font-size:11px;opacity:.75">🎟 100 chips a ticket · fun chips only</div>' + botStrip(m);
+      '<div style="font-size:11px;opacity:.75">🎟 250 fun tokens a ticket · fun tokens only</div>' + botStrip(m);
   };
   // House Player count dial in Host Settings (lobby controls)
   const drawer = document.getElementById("drawer");

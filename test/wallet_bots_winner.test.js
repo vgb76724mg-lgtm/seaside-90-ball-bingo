@@ -23,15 +23,15 @@ async function boot(env = {}) {
   return { ...srv, client, port: srv.server.address().port };
 }
 
-test("house-bot constants match the roster package: 100 chips a ticket, 20/30/50 split, floors 250/500/1500", () => {
-  assert.equal(TICKET_COST, 100);
+test("house-bot economics: 250 fun tokens a ticket, 20/30/50 split, floors 850/1700/5000, 10% house cut", () => {
+  assert.equal(TICKET_COST, 250);
   assert.deepEqual(PRIZE_SPLIT, { line1: 0.20, line2: 0.30, fullHouse: 0.50 });
-  assert.deepEqual(PRIZE_FLOORS, { line1: 250, line2: 500, fullHouse: 1500 });
-  assert.equal(prizeFor(1000, "line1"), 250); // floor applies on a small pot
-  assert.equal(prizeFor(4000, "fullHouse"), 2000);
+  assert.deepEqual(PRIZE_FLOORS, { line1: 850, line2: 1700, fullHouse: 5000 });
+  assert.equal(prizeFor(1000, "line1"), 850); // floor applies on a small pot
+  assert.equal(prizeFor(4000, "fullHouse"), 5000); // floor; 50% of the 90% prize pot would be 1,800
 });
 
-test("36 house-bot wallets: SVG avatars, no plain Gav/Gavin, each pays 100 into the live pot", async () => {
+test("36 house-bot wallets: SVG avatars, no plain Gav/Gavin, each pays 250 into the live pot", async () => {
   const roster = JSON.parse(fs.readFileSync(new URL("../shared/house/roster.json", import.meta.url)));
   assert.equal(roster.bots.length, 36);
   assert.ok(roster.bots.every(b => !isReservedOwnerName(b.name)), "no house bot is plain Gav or Gavin");
@@ -46,19 +46,19 @@ test("36 house-bot wallets: SVG avatars, no plain Gav/Gavin, each pays 100 into 
   assert.ok(house.every(p => p.avatarSrc === "/avatars/house/" + p.botId + ".svg"), "each House Player shows its own SVG avatar");
   assert.ok(house.every(p => !isReservedOwnerName(p.name)));
   const lobby = host.last("state");
-  assert.equal(lobby.pot, 36 * 100, "projected pot = 36 bots x 100");
+  assert.equal(lobby.pot, 36 * 250, "projected pot = 36 bots x 250");
   const before = Object.fromEntries(S.hallWallets.listBots().map(b => [b.id, b.balance]));
   host.send({ t: "speed", speed: "manual" }); host.send({ t: "start" }); await sleep(100);
   const st = host.last("state");
   assert.equal(st.locked, true, "pot locked at Eyes Down");
-  assert.equal(st.pot, 3600);
-  assert.deepEqual(st.prizes, { line1: 720, line2: 1080, fullHouse: 1800 });
+  assert.equal(st.pot, 9000);
+  assert.deepEqual(st.prizes, { line1: 1620, line2: 2430, fullHouse: 5000 });
   for (const h of house) assert.equal(before[h.botId] - S.hallWallets.getBotProfile(h.botId).balance >= 0, true);
   const paid = house.map(h => before[h.botId] - S.hallWallets.getBotProfile(h.botId).balance);
   // bots below the top-up threshold get a fun refill first, so check the recorded buy-in entries instead
   const entries = room.potInfo.entries;
   assert.equal(entries.length, 36);
-  assert.ok(entries.every(e => e.isHouseBot && e.paid === 100), "every house bot paid 100");
+  assert.ok(entries.every(e => e.isHouseBot && e.paid === 250), "every house bot paid 250");
   assert.equal(entries.reduce((s, e) => s + e.paid, 0), st.pot);
   assert.ok(paid.length === 36);
   const api = await (await fetch("http://127.0.0.1:" + S.port + "/api/house-bots")).json();
@@ -67,16 +67,16 @@ test("36 house-bot wallets: SVG avatars, no plain Gav/Gavin, each pays 100 into 
   host.ws.close(); S.server.close();
 });
 
-test("human tickets also pay 100 each; prizes follow the split with floors", async () => {
+test("human tickets also pay 250 each; prizes follow the split with floors", async () => {
   const S = await boot();
   const host = S.client(); await host.open; host.send({ t: "host" }); host.send({ t: "pubAutoFill", on: false }); host.send({ t: "pubClear" }); await sleep(60);
   const code = [...S.rooms.keys()].at(-1); const room = S.rooms.get(code);
   host.send({ t: "housebots", count: 0 }); await sleep(40);
   const a = S.client(); await a.open; a.send({ t: "join", room: code, name: "Alice", count: 2 }); await sleep(80);
   host.send({ t: "start" }); await sleep(80);
-  assert.equal(host.last("state").pot, 200);
-  assert.deepEqual(host.last("state").prizes, { line1: 250, line2: 500, fullHouse: 1500 }, "floors on a tiny pot");
-  assert.equal(room.potInfo.entries[0].paid, 200);
+  assert.equal(host.last("state").pot, 500);
+  assert.deepEqual(host.last("state").prizes, { line1: 850, line2: 1700, fullHouse: 5000 }, "floors on a tiny pot");
+  assert.equal(room.potInfo.entries[0].paid, 500);
   host.ws.close(); a.ws.close(); S.server.close();
 });
 
