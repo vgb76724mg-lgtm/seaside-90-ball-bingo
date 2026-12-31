@@ -173,7 +173,7 @@ app.get("/api/live-tv", (_req, res) => {
     const hb = room.hb;
     if (!hb || hb.done || !hb.bought) return;
     hb.done = true;
-    if (hb.humans > 0) aoaHouseReport("bingo", room.code, hb.staked, hb.paid);
+    if (hb.humans > 0) aoaHouseReport("bingo", room.code, hb.staked, hb.paid, { houseCut: hb.houseCut });
   }
   function freshGame(room) {
     hbFlush(room); room.hb = null;
@@ -248,6 +248,8 @@ app.get("/api/live-tv", (_req, res) => {
       room.houseCutRecorded = true;
       const rec = { at: new Date().toISOString(), game: "bingo", room: room.code, gameNo: game.gameNo, ticketMoney: game.pot, prizePot: prizePotOf(game.pot), houseCut: houseCutOf(game.pot), houseCutPct: getEcon().houseCut, recordedAs: "house" };
       houseLedger.push(rec);
+      // Keep the cut fixed at buy-in, even if the owner changes the rate mid-game.
+      room.hb.houseCut = rec.houseCut;
       try { fsEcon.mkdirSync(new URL("../data/", import.meta.url), { recursive: true }); fsEcon.writeFileSync(new URL("../data/house_ledger.json", import.meta.url), JSON.stringify(houseLedger.slice(-2000))); } catch {}
     }
     for (const e of game.entries) {

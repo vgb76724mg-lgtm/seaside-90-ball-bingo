@@ -73,7 +73,9 @@ export function aoaHouseReport(game, table, staked, payout, opts = {}) {
     const hands = opts.hands == null ? 1 : Math.max(0, Math.round(Number(opts.hands) || 0));
     if (!st && !po && !hands) return;
     const id = String(game) + ":" + BOOT + ":" + (++seq);
-    queue.push({ id, game: String(game), table: String(table || "main").slice(0, 48), staked: st, payout: po, hands, at: Date.now() });
+    const report = { id, game: String(game), table: String(table || "main").slice(0, 48), staked: st, payout: po, hands, at: Date.now() };
+    if (opts.houseCut != null && Number.isFinite(Number(opts.houseCut))) report.houseCut = Math.max(0, Math.round(Number(opts.houseCut)));
+    queue.push(report);
     if (queue.length > MAX_QUEUE) { queue.splice(0, queue.length - MAX_QUEUE); aoaHouseBankStats.dropped++; }
     aoaHouseBankStats.queued = queue.length;
     later(queue.length >= 50 ? 50 : FLUSH_MS);
