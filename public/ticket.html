@@ -1,5 +1,8 @@
 <!doctype html><html lang="en-GB"><head><meta charset="utf-8"><link rel="icon" href="/favicon.svg"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0b1f3a"><title>My Bingo Ticket</title><link rel="stylesheet" href="/css/bingo.css?v=dab7"><link rel="stylesheet" href="/css/phone.css?v=fit8"></head>
+<meta name="theme-color" content="#0b1f3a"><title>My Bingo Ticket</title><link rel="stylesheet" href="/css/bingo.css?v=dab7"><link rel="stylesheet" href="/css/phone.css?v=fit8"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<!-- og-preview-js47 -->
+<meta property="og:type" content="website"><meta property="og:site_name" content="Arcades on Acid"><meta property="og:title" content="Seaside 90-Ball Bingo · Arcades on Acid"><meta property="og:description" content="Eyes down! Free play bingo hall on phone or TV."><meta property="og:url" content="https://seaside-90-ball-bingo.onrender.com/ticket"><meta property="og:image" content="https://seaside-90-ball-bingo.onrender.com/og-bingo.jpg"><meta property="og:image:secure_url" content="https://seaside-90-ball-bingo.onrender.com/og-bingo.jpg"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Seaside 90-Ball Bingo · Arcades on Acid"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Seaside 90-Ball Bingo · Arcades on Acid"><meta name="twitter:description" content="Eyes down! Free play bingo hall on phone or TV."><meta name="twitter:image" content="https://seaside-90-ball-bingo.onrender.com/og-bingo.jpg"><link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png"><link rel="icon" type="image/png" sizes="512x512" href="/icons/icon-512.png">
+</head>
 <body class="phone">
 <section id="joinScreen" class="screen">
   <div class="brand mid">Seaside 90-Ball Bingo</div>
@@ -9,7 +12,7 @@
   <div id="codeBox" hidden><h2>Room code from the TV</h2><input id="codeIn" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="ABCD"></div>
   <h2>1. Who are you?</h2>
   <div class="names"><button class="btn nm" data-n="Grandma">Grandma</button><button class="btn nm" data-n="Grandad">Grandad</button><button class="btn nm" data-n="Mate">Mate</button></div>
-  <input id="nameIn" maxlength="16" placeholder="…or type a name" autocomplete="off">
+  <input id="nameIn" maxlength="16" placeholder="e.g. Chris" autocomplete="off">
   <h2>2. How many tickets?</h2>
   <div class="counts six"><button class="btn cnt" data-c="1">1</button><button class="btn cnt" data-c="2">2</button><button class="btn cnt" data-c="3">3</button><button class="btn cnt" data-c="4">4</button><button class="btn cnt" data-c="5">5</button><button class="btn cnt" data-c="6">6</button></div>
   <p class="cntNote" id="cntNote">6 = the full strip: every number 1–90, once each</p>
@@ -40,6 +43,9 @@
     <button class="btn pink claim" id="claim">BINGO! CLAIM</button>
   </div>
 </section>
+<script src="/js/aoaVenue.js?v=vn1" data-game="bingo"></script>
+<script src="/js/aoaReconnect.js?v=rc1" data-game="bingo"></script>
+<script src="/js/aoaWaiting.js?v=wait1"></script>
 <script src="/js/aoaWelcome.js?v=wel1"></script>
 <script src="/js/glistenNudge.js?v=gn1"></script>
 <script src="/sfx/aoaSfx.js?v=nmw1"></script>
@@ -60,4 +66,7 @@
 <script src="/js/aoaStallNudge.js?v=stall1"></script>
 <script src="/js/aoaStallRollout.js?v=place6"></script>
 <script src="/js/aoaTraffic.js?v=pm1" data-game="bingo" defer></script>
+<script src="/js/aoaAtmosphere.js?v=atmo1" data-game="bingo"></script>
+<script src="/js/aoaPutOnTv.js?v=ptv2" data-game="bingo"></script>
+<script src="/js/aoaTvHelp.js?v=tvh1" data-game="bingo"></script>
 </body></html>

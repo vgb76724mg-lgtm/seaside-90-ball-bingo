@@ -1,13 +1,30 @@
 // Arcades on Acid — House Bot wallet manager (ES module, zero deps). Credit: JS47.
 // Fun chips only · zero cash-out · no real-world value.
 
-export const TICKET_COST = 100;
+// Bingo economics (31 Dec 2026, Gavin: "Go with that !!", JS47): 250 a ticket, floors 850 / 1,700 / 5,000, 10% house cut.
+// Live values are adjustable by the owner (PIN 4444) via setEcon(); these are the defaults.
+export const TICKET_COST = 250;
+export const HOUSE_CUT = 0.10; // share of ticket money kept by the house; prize pot = the rest
 export const PRIZE_SPLIT = { line1: 0.20, line2: 0.30, fullHouse: 0.50 };
-export const PRIZE_FLOORS = { line1: 250, line2: 500, fullHouse: 1500 };
-export const TOPUP_THRESHOLD = 600;      // bots below this get a free fun refill before buying in
+export const PRIZE_FLOORS = { line1: 850, line2: 1700, fullHouse: 5000 };
+export const TOPUP_THRESHOLD = 600; // (legacy) the real threshold is now max(this, 6 tickets at the current price) so bots always afford a full strip      // bots below this get a free fun refill before buying in
 export const TOPUP_FALLBACK = 2400;      // refill size if a bot has no starting stack
 export const MAX_TICKETS = 6;
 export const FUN_ONLY_NOTICE = "Fun chips only · zero cash-out · no real-world value";
+
+const econ = { ticketCost: TICKET_COST, floors: { ...PRIZE_FLOORS }, houseCut: HOUSE_CUT };
+export function getEcon() { return { ticketCost: econ.ticketCost, floors: { ...econ.floors }, houseCut: econ.houseCut, prizeSplit: { ...PRIZE_SPLIT } }; }
+export function setEcon(next) {
+  const n = next || {};
+  const num = (v, lo, hi) => { const x = Number(v); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, Math.round(x))) : null; };
+  if (n.ticketCost !== undefined) { const x = num(n.ticketCost, 10, 100000); if (x !== null) econ.ticketCost = x; }
+  if (n.floors && typeof n.floors === "object") for (const k of ["line1", "line2", "fullHouse"]) if (n.floors[k] !== undefined) { const x = num(n.floors[k], 0, 10000000); if (x !== null) econ.floors[k] = x; }
+  if (n.houseCut !== undefined) { let x = Number(n.houseCut); if (Number.isFinite(x)) { if (x > 1) x = x / 100; econ.houseCut = Math.min(0.5, Math.max(0, Math.round(x * 1000) / 1000)); } }
+  return getEcon();
+}
+export function ticketCost() { return econ.ticketCost; }
+export function prizePotOf(ticketMoney) { return Math.round(ticketMoney * (1 - econ.houseCut)); }
+export function houseCutOf(ticketMoney) { return ticketMoney - prizePotOf(ticketMoney); }
 
 const STAGE_ALIASES = {
   line1: "line1", "1line": "line1", "1 line": "line1", oneLine: "line1", line: "line1", third: "line1",
@@ -25,7 +42,8 @@ export function normaliseStage(stage) {
 /** Exact prize for a stage: share of the pot (rounded to whole chips), never below the floor. */
 export function prizeFor(pot, stage) {
   const s = normaliseStage(stage);
-  return Math.max(Math.round(pot * PRIZE_SPLIT[s]), PRIZE_FLOORS[s]);
+  // pot here is the ticket money; prizes are shares of the prize pot (ticket money minus the house cut), never below the floor.
+  return Math.max(Math.round(prizePotOf(pot) * PRIZE_SPLIT[s]), econ.floors[s]);
 }
 
 export function prizesForPot(pot) {
@@ -73,8 +91,9 @@ export function createHallWalletManager(initialRoster) {
 
   /** Free fun refill so a house bot never stalls. Returns chips added (0 if not needed). */
   function ensureTopUp(bot) {
-    if (bot.wallet.funChips >= TOPUP_THRESHOLD) return 0;
-    const target = Math.max(bot.wallet.startingChips || 0, TOPUP_FALLBACK);
+    const need = Math.max(TOPUP_THRESHOLD, MAX_TICKETS * econ.ticketCost); // must afford up to 6 tickets at the current price
+    if (bot.wallet.funChips >= need) return 0;
+    const target = Math.max(bot.wallet.startingChips || 0, TOPUP_FALLBACK, need);
     const add = target - bot.wallet.funChips;
     bot.wallet.funChips = target;
     bot.wallet.topUps += 1;
@@ -106,7 +125,7 @@ export function createHallWalletManager(initialRoster) {
       seen.add(p.id);
       const bot = bots.get(p.id);
       const tickets = resolveTickets(p, bot);
-      const cost = tickets * TICKET_COST;
+      const cost = tickets * econ.ticketCost;
       let toppedUp = 0, balanceAfter, tracked = true, name;
       if (bot) {
         toppedUp = ensureTopUp(bot);
@@ -120,7 +139,8 @@ export function createHallWalletManager(initialRoster) {
         if (!h && Number.isFinite(p.funChips)) { h = addHuman(p.id, p.name, p.funChips); }
         name = p.name || (h && h.name) || p.id;
         if (h) {
-          if (h.funChips < TOPUP_THRESHOLD) { toppedUp = TOPUP_FALLBACK - h.funChips; h.funChips = TOPUP_FALLBACK; h.topUps += 1; }
+          const needH = Math.max(TOPUP_THRESHOLD, MAX_TICKETS * econ.ticketCost);
+          if (h.funChips < needH) { toppedUp = Math.max(TOPUP_FALLBACK, needH) - h.funChips; h.funChips = Math.max(TOPUP_FALLBACK, needH); h.topUps += 1; }
           h.funChips -= cost; h.totalSpent += cost; h.gamesPlayed += 1;
           balanceAfter = h.funChips;
         } else {
@@ -135,11 +155,11 @@ export function createHallWalletManager(initialRoster) {
       gameNo: games.length + 1,
       players: entries.length,
       ticketsSold: entries.reduce((s, e) => s + e.tickets, 0),
-      pot, prizes,
+      pot, ticketMoney: pot, prizePot: prizePotOf(pot), houseCut: houseCutOf(pot), houseCutPct: econ.houseCut, prizes,
       floorsApplied: {
-        line1: prizes.line1 > Math.round(pot * PRIZE_SPLIT.line1),
-        line2: prizes.line2 > Math.round(pot * PRIZE_SPLIT.line2),
-        fullHouse: prizes.fullHouse > Math.round(pot * PRIZE_SPLIT.fullHouse),
+        line1: prizes.line1 > Math.round(prizePotOf(pot) * PRIZE_SPLIT.line1),
+        line2: prizes.line2 > Math.round(prizePotOf(pot) * PRIZE_SPLIT.line2),
+        fullHouse: prizes.fullHouse > Math.round(prizePotOf(pot) * PRIZE_SPLIT.fullHouse),
       },
       entries, awards: [], funOnly: true,
     };
@@ -206,4 +226,4 @@ export function createHallWalletManager(initialRoster) {
            get size() { return bots.size; } };
 }
 
-export default { TICKET_COST, PRIZE_SPLIT, PRIZE_FLOORS, createHallWalletManager };
+export default { TICKET_COST, PRIZE_SPLIT, PRIZE_FLOORS, HOUSE_CUT, getEcon, setEcon, createHallWalletManager };

@@ -203,7 +203,7 @@
       '<h2 id="awwTitle">Welcome! \uD83C\uDF89</h2>' +
       '<p class="awwSub">One quick step and you\u2019re in.</p>' +
       '<label for="awwName">Your Name</label>' +
-      '<input id="awwName" type="text" maxlength="16" autocomplete="nickname" placeholder="e.g. Sam" data-testid="welcome-name">' +
+      '<input id="awwName" type="text" maxlength="16" autocomplete="nickname" placeholder="e.g. Chris" data-testid="welcome-name">' +
       '<div class="awwErr" id="awwErr" role="alert"></div>' +
       '<div class="awwPair">' +
       '<a class="awwContact" id="awwContact" href="/arcades-on-acid.vcf" data-testid="welcome-contact">\uD83D\uDCC7 Save to Contacts</a>' +

@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { WebSocketServer } from "ws";
+import { installVenueWs } from "./aoaVenueSide.js";
 import { qrSvgPath } from "../shared/qr.js";
 import { aoaHouseReport } from "./aoaHouseBank.js";
 import { mountTraffic } from "./aoaTrafficRelay.js"; // anonymous Players & Traffic relay (JS47) // House Bank reporter (JS47)
@@ -12,7 +13,13 @@ import { makeDraw, generateTickets, verifyClaim, ticketToGo, isValidCount, CALLS
 import { AVATARS } from "../shared/avatars.js";
 import { speedStatic, keepMediaCache } from "./speedStatic.js";
 import fs from "node:fs";
-import { createHallWalletManager, TICKET_COST, PRIZE_SPLIT, PRIZE_FLOORS, prizesForPot, prizeFor } from "../shared/house/houseBots.js";
+import { createHallWalletManager, TICKET_COST, PRIZE_SPLIT, PRIZE_FLOORS, prizesForPot, prizeFor, getEcon, setEcon, ticketCost, prizePotOf, houseCutOf } from "../shared/house/houseBots.js";
+import fsEcon from "node:fs";
+// Owner economics dials (PIN 4444): saved so they survive a restart.
+const ECON_FILE = new URL("../data/econ.json", import.meta.url);
+try { setEcon(JSON.parse(fsEcon.readFileSync(ECON_FILE, "utf8"))); } catch {}
+const houseLedger = []; // 10% house cut per game, recorded as house
+try { houseLedger.push(...JSON.parse(fsEcon.readFileSync(new URL("../data/house_ledger.json", import.meta.url), "utf8"))); } catch {}
 import { safePubRoster, PUB_BY_KEY, PUB_MAX, pubWinShout, daubedNumbers, isReservedBotName } from "../shared/house/pubRegulars.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -136,6 +143,13 @@ export function createBingoServer() {
     for (const v of feedbackVotes) summary[v.mood]++;
     res.set("Cache-Control", "no-store").json({ count: feedbackVotes.length, summary, recent: feedbackVotes.slice(-50).reverse() });
   });
+
+// Hello TV (item 10 fold-in, JS47): public list of room codes currently open, for the Hub "Live TV game on right now" shortcut.
+app.get("/api/live-tv", (_req, res) => {
+  let codes = [];
+  try { codes = [...rooms.keys()].map(String); } catch { codes = []; }
+  res.set("Cache-Control", "no-store").json({ rooms: codes });
+});
   app.get("/api/info", (_q, res) => res.json({ lan: lanAddresses() }));
   app.get("/qr.svg", (req, res) => {
     const text = String(req.query.text || "").slice(0, 200);
@@ -167,7 +181,7 @@ export function createBingoServer() {
     room.gameId = (room.gameId || 0) + 1; room.draw = makeDraw(); room.called = []; room.stage = 1; room.status = "waiting"; room.winners = []; room.pausedUntil = 0;
     for (const p of room.players.values()) { p.tickets = generateTickets(p.count); p.waitingNext = false; }
     fillHouse(room); // fresh shuffled 18–30 hall, freshly rotated House Players
-    room.potInfo = null; room.boughtIn = false; room.pendingWin = null; clearTimeout(room.simulTimer); room.simulTimer = null;
+    room.potInfo = null; room.boughtIn = false; room.houseCutRecorded = false; room.pendingWin = null; clearTimeout(room.simulTimer); room.simulTimer = null;
     clearFalseCall(room); room.falseCallActive = false;
     for (const p of room.players.values()) p.lastFalseCall = 0;
     for (const p of room.players.values()) p.falseCallCount = 0; // per-game false-call tally (name shown from the 2nd)
@@ -211,14 +225,14 @@ export function createBingoServer() {
   // ---------- pot: every ticket (human + House Player) pays TICKET_COST fun chips ----------
   function projectedPot(room) {
     let pot = 0;
-    for (const p of room.players.values()) if (!p.waitingNext) pot += (p.tickets ? p.tickets.length : p.count || 1) * TICKET_COST;
+    for (const p of room.players.values()) if (!p.waitingNext) pot += (p.tickets ? p.tickets.length : p.count || 1) * ticketCost();
     return pot;
   }
   function buyIn(room) {
     if (room.boughtIn) return;
     room.boughtIn = true;
     room.hb = { gameId: room.gameId, bought: true, humans: humansOf(room).filter(p => !p.waitingNext).length, staked: 0, paid: 0, done: false };
-    for (const p of room.players.values()) if (!p.waitingNext && !p.isHouse) room.hb.staked += (p.tickets ? p.tickets.length : p.count || 1) * TICKET_COST;
+    for (const p of room.players.values()) if (!p.waitingNext && !p.isHouse) room.hb.staked += (p.tickets ? p.tickets.length : p.count || 1) * ticketCost();
     const parts = [];
     for (const p of room.players.values()) {
       if (p.waitingNext) continue;
@@ -229,15 +243,22 @@ export function createBingoServer() {
     if (!parts.length) { room.potInfo = { pot: 0, prizes: prizesForPot(0), entries: [] }; return; }
     const game = hallWallets.buyInGame(parts);
     room.potInfo = { pot: game.pot, prizes: game.prizes, entries: game.entries, floorsApplied: game.floorsApplied, gameNo: game.gameNo };
+    // 10% house cut recorded as house (House Bank ledger).
+    if (!room.houseCutRecorded) {
+      room.houseCutRecorded = true;
+      const rec = { at: new Date().toISOString(), game: "bingo", room: room.code, gameNo: game.gameNo, ticketMoney: game.pot, prizePot: prizePotOf(game.pot), houseCut: houseCutOf(game.pot), houseCutPct: getEcon().houseCut, recordedAs: "house" };
+      houseLedger.push(rec);
+      try { fsEcon.mkdirSync(new URL("../data/", import.meta.url), { recursive: true }); fsEcon.writeFileSync(new URL("../data/house_ledger.json", import.meta.url), JSON.stringify(houseLedger.slice(-2000))); } catch {}
+    }
     for (const e of game.entries) {
       const p = [...room.players.values()].find(q => (q.isHouse ? q.botId : "human_" + q.pid) === e.id);
       if (p) { p.paid = e.paid; p.botBalance = e.balanceAfter; }
     }
   }
   function potView(room) {
-    if (room.boughtIn && room.potInfo) return { pot: room.potInfo.pot, prizes: room.potInfo.prizes, locked: true };
+    if (room.boughtIn && room.potInfo) { const pot = room.potInfo.pot; return { pot, prizePot: prizePotOf(pot), houseCut: houseCutOf(pot), prizes: room.potInfo.prizes, locked: true }; }
     const pot = projectedPot(room);
-    return { pot, prizes: prizesForPot(pot), locked: false };
+    return { pot, prizePot: prizePotOf(pot), houseCut: houseCutOf(pot), prizes: prizesForPot(pot), locked: false };
   }
   const winnerView = (p, prize) => ({ pid: p.pid, name: p.name, avatar: p.avatar, avatarSrc: p.selfie || p.avatarSrc || null, selfie: p.selfie || null, prize, isHouse: !!p.isHouse, isBot: !!p.isHouse, isPub: !!p.isPub });
 
@@ -307,11 +328,11 @@ export function createBingoServer() {
   function publicState(room) {
     return {
       t: "state", code: room.code, called: room.called, current: room.called.at(-1) ?? null,
-      stage: room.stage, stageName: STAGES[room.stage] || "Game over", status: room.status,
+      stage: room.stage, stageName: STAGES[room.stage] || "Game over", status: room.status, midJoinWait: room.midJoinWait !== false,
       speed: room.speed, winners: room.winners, caller: room.caller, gameId: room.gameId,
       maxTickets: room.maxTickets, canChangeTickets: betweenGames(room),
       hallCount: room.players.size, humanCount: humansOf(room).length, houseCount: houseOf(room).length,
-      ...potView(room), ticketCost: TICKET_COST, houseBots: Number.isInteger(room.houseBots) ? room.houseBots : null, funOnly: true,
+      ...potView(room), ticketCost: ticketCost(), econ: getEcon(), houseBots: Number.isInteger(room.houseBots) ? room.houseBots : null, funOnly: true,
       falseCall: { ...room.falseCall }, falseCallPaused: !!room.falseCallActive,
       highlightDelayMs: Number.isFinite(room.highlightDelayMs) ? room.highlightDelayMs : 5000, pubBots: pubOf(room).length, pubCap: room.pubCap, pubBanterOn: !!room.pubBanterOn, pubAutoFill: room.pubAutoFill !== false,
       players: [...room.players.values()].map(p => ({ pid: p.pid, name: p.name, avatar: p.avatar, avatarSrc: p.selfie || p.avatarSrc || null, botBalance: p.isHouse ? botBal(p) : undefined, count: p.count, online: p.isHouse ? true : p.sockets.size > 0, isHouse: !!p.isHouse, isPub: !!p.isPub, pubKey: p.pubKey || undefined, daubed: p.isPub ? daubedNumbers(p.tickets, room.called).length : undefined, waiting: !!p.waitingNext, togo: p.waitingNext ? null : playerToGo(room, p) })),
@@ -526,7 +547,7 @@ export function createBingoServer() {
         const avatar = AVATAR_IDS.includes(m.avatar) ? m.avatar : AVATAR_IDS[humansOf(room).length % AVATAR_IDS.length];
         let p = m.pid && room.players.get(m.pid);
         const isNew = !p;
-        const midGame = room.called.length > 0 && room.status === "playing";
+        const midGame = room.status === "playing"; // item 8: eyes down counts even before the first ball
         const humansBefore = humansOf(room).length;
         if (isNew) stepHouseAside(room);
         // OLL-345: never store "You" as a server-side name; unnamed players get "Player N".
@@ -543,7 +564,8 @@ export function createBingoServer() {
         if (isNew && midGame) {
           // In-game join QR (JS47): a friend scanning a player's QR joins this same live game with their own fresh ticket.
           // Never restart the game already under way (it used to restart when just one player was mid-game).
-          p.waitingNext = false;
+          // Waiting screen (item 8, JS47): default ON — a new mid-game joiner waits for the next game instead of getting tickets now.
+          p.waitingNext = room.midJoinWait !== false;
         }
         if (restarted) { for (const q of room.players.values()) sendTickets(room, q); broadcast(room, { t: "freshstart", name: p.name }); }
         else sendTickets(room, p);
@@ -552,6 +574,24 @@ export function createBingoServer() {
         return;
       }
       const room = ws.room; if (!room) return;
+      if (m.t === "econGet") { send(ws, { t: "econ", econ: getEcon(), houseTotal: houseLedger.reduce((a, e) => a + e.houseCut, 0) }); return; }
+      if (m.t === "econSet") {
+        // Bingo economics owner dials (PIN 4444): ticket price, three prize floors, house cut %.
+        if (String(m.pin || "") !== OWNER_PIN) { send(ws, { t: "econResult", ok: false, msg: "Wrong PIN" }); return; }
+        const e = setEcon({ ticketCost: m.ticketCost, floors: m.floors, houseCut: m.houseCut });
+        try { fsEcon.mkdirSync(new URL("../data/", import.meta.url), { recursive: true }); fsEcon.writeFileSync(ECON_FILE, JSON.stringify(e)); } catch {}
+        for (const r of rooms.values()) broadcast(r, publicState(r));
+        send(ws, { t: "econResult", ok: true, econ: e });
+        return;
+      }
+      if (m.t === "midJoinWait") {
+        // Waiting screen option (item 8, JS47), owner PIN 4444. Default: waiting screen for mid-game joiners.
+        if (String(m.pin || "") !== OWNER_PIN) { send(ws, { t: "midJoinWaitResult", ok: false, msg: "Wrong PIN" }); return; }
+        room.midJoinWait = m.wait !== false;
+        send(ws, { t: "midJoinWaitResult", ok: true, wait: room.midJoinWait });
+        broadcast(room, publicState(room));
+        return;
+      }
       if (m.t === "highlightDelay") {
         // Owner Highlight delay (PIN 4444), 0-10 s in 0.5 s steps: one room-wide setting shared by the TV drawer and phone ticket options (JS47).
         if (String(m.pin || "") !== OWNER_PIN) { send(ws, { t: "highlightDelayResult", ok: false, msg: "Wrong PIN" }); return; }
@@ -677,8 +717,9 @@ export function createBingoServer() {
     });
   });
   const hb = setInterval(() => { for (const ws of wss.clients) { if (!ws.isAlive) { ws.terminate(); continue; } ws.isAlive = false; ws.ping(); } }, 30000);
-  app.get("/api/house-bots", (_q, res) => res.set("Cache-Control", "no-store").json({ ticketCost: TICKET_COST, prizeSplit: PRIZE_SPLIT, prizeFloors: PRIZE_FLOORS, bots: hallWallets.listBots(), audit: hallWallets.audit(), funOnly: true }));
+  app.get("/api/house-bots", (_q, res) => res.set("Cache-Control", "no-store").json({ ticketCost: ticketCost(), prizeSplit: PRIZE_SPLIT, prizeFloors: getEcon().floors, econ: getEcon(), houseLedger: houseLedger.slice(-50), houseTotal: houseLedger.reduce((a, e) => a + e.houseCut, 0), bots: hallWallets.listBots(), audit: hallWallets.audit(), funOnly: true }));
   server.on("close", () => { clearInterval(hb); for (const r of rooms.values()) { clearTimeout(r.timer); clearTimeout(r.houseTimer); clearTimeout(r.simulTimer); clearFalseCall(r); } });
+  installVenueWs(wss, app, "bingo");
   return { app, server, wss, rooms, hallWallets };
 }
 
