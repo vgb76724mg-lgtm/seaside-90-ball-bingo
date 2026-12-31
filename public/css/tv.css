@@ -156,3 +156,22 @@ body.tv{height:100vh;overflow:hidden;display:flex;flex-direction:column;font-siz
 @media (max-width: 820px) and (orientation: portrait) {
   body.tv main.hall .join{zoom:.74}
 }
+
+/* Prize pot line fix (31 Dec 2026, JS47): on short landscape TV/tablet the pot panel was squeezed shorter than its contents,
+   so "Prize pot … (after 10% house)" and the "+N" spilled out under the hall count onto Host Settings / Invite Friend.
+   Let the pot keep its full height and trim the QR, room code and avatar strip so the pot and hall count stay above the controls. */
+@media (min-width: 1280px) and (orientation: landscape) and (max-height: 820px) {
+  body.tv #potBoard{flex:0 0 auto !important}
+  body.tv .join .qrCard img{max-height:min(13vmin,9.5vh) !important}
+  body.tv .join .qrCard{padding:.8vmin}
+  body.tv .join .roomCode b{font-size:4.8vmin}
+  body.tv .join .url{display:none}
+  body.tv #potBoard [data-testid="house-bot-strip"] img{width:28px !important;height:28px !important}
+  body.tv #potBoard [data-testid="house-bot-strip"]{margin-top:3px !important;gap:2px !important}
+  body.tv .join .players{flex:0 0 auto}
+}
+@media (min-width: 821px) and (max-width: 1279px) and (orientation: landscape) {
+  body.tv .join{zoom:.68}
+  body.tv .join .url{display:none}
+  body.tv #potBoard [data-testid="house-bot-strip"] img{width:28px !important;height:28px !important}
+}
