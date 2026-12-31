@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { WebSocketServer } from "ws";
 import { qrSvgPath } from "../shared/qr.js";
+import { aoaHouseReport } from "./aoaHouseBank.js"; // House Bank reporter (JS47)
 import { makeDraw, generateTickets, verifyClaim, ticketToGo, isValidCount, CALLS, BANTER, STAGES } from "../shared/bingo.js";
 import { AVATARS } from "../shared/avatars.js";
 import { speedStatic, keepMediaCache } from "./speedStatic.js";
@@ -141,7 +142,16 @@ export function createBingoServer() {
     do { c = Array.from({ length: 4 }, () => CODE_LETTERS[Math.floor(Math.random() * CODE_LETTERS.length)]).join(""); } while (rooms.has(c));
     return c;
   }
+  // HOUSE BANK (JS47): Bingo has a house side (the pot and prize floors). Once per game, report real players' ticket money
+  // as staked and the prizes paid to real players as paid out. House Players' tickets and prizes stay inside the house.
+  function hbFlush(room) {
+    const hb = room.hb;
+    if (!hb || hb.done || !hb.bought) return;
+    hb.done = true;
+    if (hb.humans > 0) aoaHouseReport("bingo", room.code, hb.staked, hb.paid);
+  }
   function freshGame(room) {
+    hbFlush(room); room.hb = null;
     clearTimeout(room.houseTimer); room.houseTimer = null;
     room.gameId = (room.gameId || 0) + 1; room.draw = makeDraw(); room.called = []; room.stage = 1; room.status = "waiting"; room.winners = []; room.pausedUntil = 0;
     for (const p of room.players.values()) { p.tickets = generateTickets(p.count); p.waitingNext = false; }
@@ -196,6 +206,8 @@ export function createBingoServer() {
   function buyIn(room) {
     if (room.boughtIn) return;
     room.boughtIn = true;
+    room.hb = { gameId: room.gameId, bought: true, humans: humansOf(room).filter(p => !p.waitingNext).length, staked: 0, paid: 0, done: false };
+    for (const p of room.players.values()) if (!p.waitingNext && !p.isHouse) room.hb.staked += (p.tickets ? p.tickets.length : p.count || 1) * TICKET_COST;
     const parts = [];
     for (const p of room.players.values()) {
       if (p.waitingNext) continue;
@@ -241,6 +253,7 @@ export function createBingoServer() {
     const total = prizeFor(pv.pot, STAGE_KEY[stage] || "line1");
     const share = Math.floor(total / list.length);
     const winners = list.map(({ p }) => winnerView(p, share));
+    if (room.hb && room.hb.gameId === room.gameId) for (const { p } of list) if (!p.isHouse) room.hb.paid += share;
     for (const { p } of list) {
       room.winners.push({ name: p.name, avatar: p.avatar, avatarSrc: p.selfie || p.avatarSrc || null, stage, stageName: STAGES[stage], ball: room.called.length, prize: share, isHouse: !!p.isHouse });
       if (p.isHouse && p.botId) { try { p.botBalance = hallWallets.awardPrize(p.botId, STAGE_KEY[stage], share).balanceAfter; } catch {} }
@@ -250,7 +263,7 @@ export function createBingoServer() {
     broadcast(room, { t: "win", pid: first.p.pid, name: winners.map(w => w.name).join(" & "), avatar: first.p.avatar, avatarSrc: winners[0].avatarSrc,
       stage, stageName: STAGES[stage], ticketIndex: first.res.ticketIndex, line: BANTER["win" + stage], isHouse: !!first.p.isHouse,
       prize: share, prizeTotal: total, pot: pv.pot, winners, simultaneous: winners.length > 1, gameId: room.gameId, funOnly: true });
-    if (stage >= 3) { room.status = "over"; room.stage = 4; clearTimeout(room.timer); }
+    if (stage >= 3) { room.status = "over"; room.stage = 4; clearTimeout(room.timer); hbFlush(room); }
     else { room.stage++; room.pausedUntil = Date.now() + 6000; schedule(room); }
     pubAfterWin(room, stage, winners);
     broadcast(room, publicState(room));
@@ -469,7 +482,7 @@ export function createBingoServer() {
   }
   function nextBall(room) {
     if (room.status !== "playing") return;
-    if (room.called.length >= 90) { room.status = "over"; broadcast(room, publicState(room)); return; }
+    if (room.called.length >= 90) { room.status = "over"; hbFlush(room); broadcast(room, publicState(room)); return; }
     const n = room.draw[room.called.length];
     room.called.push(n);
     broadcast(room, { t: "ball", n, count: room.called.length, call: CALLS[n] });
