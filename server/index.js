@@ -6,7 +6,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { WebSocketServer } from "ws";
 import { qrSvgPath } from "../shared/qr.js";
-import { aoaHouseReport } from "./aoaHouseBank.js"; // House Bank reporter (JS47)
+import { aoaHouseReport } from "./aoaHouseBank.js";
+import { mountTraffic } from "./aoaTrafficRelay.js"; // anonymous Players & Traffic relay (JS47) // House Bank reporter (JS47)
 import { makeDraw, generateTickets, verifyClaim, ticketToGo, isValidCount, CALLS, BANTER, STAGES } from "../shared/bingo.js";
 import { AVATARS } from "../shared/avatars.js";
 import { speedStatic, keepMediaCache } from "./speedStatic.js";
@@ -105,6 +106,16 @@ export function createBingoServer() {
   app.use(speedStatic([path.join(ROOT, "public")])); // lighter WebP avatars + 1-day image/audio cache (JS47)
   app.use("/shared", express.static(path.join(ROOT, "shared")));
   app.use(express.static(path.join(ROOT, "public"), { extensions: ["html"], setHeaders: keepMediaCache }));
+  // PLAYERS & TRAFFIC (JS47): light anonymous room snapshot; counts only, no names or wallet ids.
+  const pmSeen = new Map();
+  mountTraffic(app, "bingo", () => [...rooms.values()].map((room) => {
+    const k = pmSeen.get(room.code) || { started: 0, finished: 0, st: "" };
+    if (room.status === "playing" && k.st !== "playing") k.started++;
+    if (room.status === "over" && k.st !== "over") k.finished++;
+    k.st = room.status; pmSeen.set(room.code, k);
+    const humans = [...room.players.values()].filter((p) => !p.isHouse && p.sockets && p.sockets.size > 0).length;
+    return { code: room.code, players: humans, tvs: room.hosts.size, started: k.started, finished: k.finished, state: room.status === "playing" ? "playing" : "idle", venue: room.venueName || room.venue || "" };
+  }));
   app.get("/favicon.ico", (_q, res) => res.redirect(301, "/favicon.svg"));
   // OLL-349: emoji feedback votes (in-memory, capped 200) + best-effort JSONL log on disk.
   const feedbackVotes = [];
